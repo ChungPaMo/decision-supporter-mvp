@@ -42,7 +42,7 @@ const slotFor = (entity: Entity | null, section: string | null, name: string): s
 const KIND: Record<Entity, string> = { product: '제품 목록', material: '자재 목록', bom: '제품 구성표', inventory: '재고 현황', capacity: '설비·생산능력', routing: '공정 순서', monthly_demand: '월별 수요', scheduled_receipt: '예정 입고' };
 const UNKNOWN = '알아보지 못함';
 // sha: 고른 파일 원본의 SHA-256. 서버의 기존 자료와 같은 파일인지는 이름이 아니라 이 값으로만 가린다.
-interface Item { id: string; file: File; sha: string; slot: string | null; kind: string; note: string; manual: boolean; batch: BatchDetail | BatchSummary | null; busy: boolean; error: string; range: XlsxTableSelection | null; picks: Record<string, string> }
+interface Item { rangeRequired?: boolean; id: string; file: File; sha: string; slot: string | null; kind: string; note: string; manual: boolean; batch: BatchDetail | BatchSummary | null; busy: boolean; error: string; range: XlsxTableSelection | null; picks: Record<string, string> }
 type FsEntry = { isFile: boolean; isDirectory: boolean; file?: (ok: (f: File) => void, fail: () => void) => void; createReader?: () => { readEntries: (ok: (e: FsEntry[]) => void, fail: () => void) => void } };
 async function filesFromEntry(entry: FsEntry): Promise<File[]> {
   if (entry.isFile && entry.file) return new Promise((resolve) => entry.file!((f) => resolve([f]), () => resolve([])));
@@ -189,14 +189,22 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
     for (const item of fresh) {
       try {
         const sha = await sha256Hex(item.file);
-        const verdict = decide(await apiClient.classifyFile(item.file, false), item.file.name);
+        const classification = await apiClient.classifyFile(item.file, false);
+        const verdict = decide(classification, item.file.name);
         const slot = verdict.slot && !taken.has(verdict.slot) ? verdict.slot : null;
         if (slot) taken.add(slot);
         const document = !verdict.slot && isXlsx(item.file)
           ? (await apiClient.classifyDocuments([item.file]).catch(() => null))?.results[0] : null;
         let note = verdict.slot && !slot ? `${slotOf(verdict.slot)?.label} 줄에 이미 다른 파일이 있습니다.` : verdict.note;
         if (document?.readable) note = `문서 종류: ${document.category} · 등록 유형 확인 필요. ${note}`;
-        patch(item.id, { sha, slot, kind: verdict.kind, note, busy: false, batch: slot ? match(list, sha, slotOf(slot)?.entity) : null });
+        patch(item.id, { sha, slot, rangeRequired: !!classification.table_selection, range: classification.table_selection ?? null, kind: verdict.kind, note, busy: false, batch: slot && !classification.table_selection ? match(list, sha, slotOf(slot)?.entity) : null });
+        if (slot === 'product' && classification.table_selection && classification.reasons.some(reason => reason.includes('(mixed)'))
+            && !taken.has('material')) {
+          taken.add('material');
+          const material = { ...item, id: item.id + '-material', sha, slot: 'material', rangeRequired: true, range: classification.table_selection,
+            kind: KIND.material, note: '같은 원본에서 원재료·부재료 행만 분리해 검토합니다.', busy: false };
+          setItems(current => [...current, material]);
+        }
       } catch (error) { patch(item.id, { busy: false, kind: UNKNOWN, error: failure(error) }); }
     }
   }
@@ -212,7 +220,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
 
   async function register(item: Item): Promise<BatchDetail | null> {
     const slot = slotOf(item.slot);
-    if (!slot) return null;
+    if (!slot || (item.rangeRequired && !item.range)) return null;
     if (item.range && !ASSISTED.includes(slot.entity)) return null;
     patch(item.id, { busy: true, error: '' });
     try {
@@ -269,7 +277,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
       setSelected(slot.key);
       let batch = item.batch;
       if (batch?.status === 'APPROVED') continue;
-      if (item.range) {
+      if (item.range || item.rangeRequired) {
         setMessage({ tone: 'warn', text: `${slot.label}의 선택 범위는 개별 등록하고 검증 결과를 확인한 뒤 승인하세요.` });
         break;
       }
@@ -319,6 +327,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
     void apiClient.scheduledReceipts(asOf, 100, 0).then((page) => { if (live) setLedger(page); }).catch((e) => { if (live) { setLedger(null); setLedgerError(failure(e)); } });
     return () => { live = false; };
   }, [current?.slot.key, asOf, receiptStatus]);
+  const sourceFileCount = new Set(items.map(item => item.file)).size;
   const draftItem = current?.item && (!current.batch || current.batch.status === 'REJECTED') ? current.item : null;
   const kindCounts = useMemo(() => { const map = new Map<string, number>(); for (const i of items) if (i.kind) map.set(i.kind, (map.get(i.kind) ?? 0) + 1); return [...Object.values(KIND), UNKNOWN].filter((k) => map.has(k)).map((k) => [k, map.get(k)!] as const); }, [items]);
   const sorted = items.filter((i) => i.kind).length;
@@ -336,7 +345,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
         <button type="button" className="btn primary lg" disabled={sorting} onClick={() => void classify()}>{sorting ? '분류 중…' : `${staged.length}개 분류하기`}<Icon name="play" /></button></div></header>
       <div className="body"><div className="chips">{staged.slice(0, 14).map((f) => <span key={f.name} className="chip static">{f.name}</span>)}{staged.length > 14 && <span className="chip static">외 {staged.length - 14}개</span>}</div></div></section>}
     {message && <Notice tone={message.tone}>{message.text}</Notice>}
-    {items.length > 0 && <section className="panel"><header><div><h2>분류 결과</h2><p>{sorted < items.length ? `분류 중 ${sorted} / ${items.length}` : `파일 ${items.length}개를 분류해 아래 등록 순서에 넣었습니다.`}</p></div>
+    {items.length > 0 && <section className="panel"><header><div><h2>분류 결과</h2><p>{sorted < items.length ? `분류 중 ${sorted} / ${items.length}` : `파일 ${sourceFileCount}개를 분류해 아래 등록 순서에 넣었습니다.`}</p></div>
       <button type="button" className="btn sm" disabled={busyAny} onClick={() => { setItems([]); setMessage(null); }}>결과 비우기</button></header>
       <div className="body"><div className="tally">{kindCounts.map(([k, n]) => <div key={k} className={`count${k === UNKNOWN ? ' warn' : ''}`}><strong className="num">{n}<small>개</small></strong><span>{k}</span></div>)}</div></div></section>}
     {done === REQUIRED.length && <Notice tone="ok"><Icon name="check" /><span><b>자료가 모두 준비됐습니다.</b> 이제 수요를 예측할 수 있습니다. <button type="button" className="btn sm" onClick={() => go('forecast')}>수요 예측으로<Icon name="arrow" /></button></span></Notice>}
@@ -344,7 +353,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
     {done < REQUIRED.length && <section className="kpis" aria-label="자료 현황">
       <Kpi label="승인된 파일" value={`${done} / ${REQUIRED.length}`} unit="개" note={done === REQUIRED.length ? '모두 준비됨' : `${REQUIRED.length - done}개 남음`} tone={done === REQUIRED.length ? 'ok' : 'warn'} />
       <Kpi label="다음에 넣을 자료" value={nextRow ? nextRow.slot.label : '없음'} note={nextRow ? (nextRow.item ? `${nextRow.item.file.name} 대기 중` : '파일을 놓으세요') : '모두 승인됨'} />
-      <Kpi label="지금 올린 파일" value={`${items.length + staged.length}`} unit="개" note={staged.length ? `${staged.length}개 분류 전` : items.length ? `순서에 맞춘 것 ${items.filter((i) => i.slot).length}개` : '아직 없음'} />
+      <Kpi label="지금 올린 파일" value={`${sourceFileCount + staged.length}`} unit="개" note={staged.length ? `${staged.length}개 분류 전` : items.length ? `순서에 맞춘 것 ${items.filter((i) => i.slot).length}개` : '아직 없음'} />
       <Kpi label="손봐야 하는 것" value={`${stuck.length + loose.length + orphans.length}`} unit="건" note={stuck[0] ? stuck[0].slot.label : loose[0] ? `${loose[0].file.name} 유형 미정` : orphans[0] ? `${orphans[0].file.name} 정리 필요` : '없음'} tone={stuck.length + loose.length + orphans.length ? 'warn' : 'ok'} />
     </section>}
 
@@ -354,8 +363,12 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
         <div className="distbar" role="img" aria-label={docCounts.map(([c, n]) => `${c} ${n}개`).join(', ')}>{docCounts.map(([c, n]) => <i key={c} style={{ width: `${(n / (docs.results.length || 1)) * 100}%`, background: DOC_COLOR[c] }} title={`${c} ${n}개`} />)}</div>
         <div className="tally">{docCounts.map(([c, n]) => <button key={c} type="button" className={`count${c === '미분류' || c === '확인 필요' ? ' warn' : ''}`} aria-pressed={docs.filter === c} title="누르면 이 종류만 봅니다" onClick={() => setDocs({ ...docs, filter: docs.filter === c ? null : c })}>
           <strong className="num">{n}<small>개</small></strong><span><i style={{ background: DOC_COLOR[c] }} />{c}</span></button>)}</div>
-        <div className="tablewrap scrollbox" style={{ maxHeight: 320 }}><table className="tbl"><thead><tr><th>파일</th><th>분류</th><th>확신</th><th>근거</th></tr></thead>
-          <tbody>{docs.results.filter((r) => !docs.filter || r.category === docs.filter).map((r) => <tr key={r.file}><td className="nw">{r.file}</td><td className="nw"><b>{r.category}</b></td><td className="nw">{r.confidence}</td><td className="small muted">{r.reason}</td></tr>)}</tbody></table></div>
+        <div className="tablewrap scrollbox" style={{ maxHeight: 320 }}><table className="tbl"><thead><tr><th>파일</th><th>분류</th><th>확신</th><th>근거</th><th>등록 검토</th></tr></thead>
+          <tbody>{docs.results.filter((r) => !docs.filter || r.category === docs.filter).map((r) => <tr key={r.file}><td className="nw">{r.file}</td><td className="nw"><b>{r.category}</b></td><td className="nw">{r.confidence}</td><td className="small muted">{r.reason}</td>
+            <td><button type="button" className="btn sm" disabled={docs.busy || sorting || items.some(i => i.file.name === r.file)}
+              onClick={() => { const matches = docs.files.filter(file => file.name === r.file);
+                if (matches.length === 1) void place(matches);
+                else setMessage({ tone: 'warn', text: '같은 이름의 파일은 하나씩 올려 원본을 확인하세요.' }); }}>등록 경로 확인</button></td></tr>)}</tbody></table></div>
         <div className="actions" style={{ marginTop: 16, justifyContent: 'flex-start' }}>
           <button type="button" className="btn primary" disabled={docs.busy || collecting} onClick={() => void collectSales()}>{collecting ? '판매 자료를 고르는 중…' : '판매 자료 모으기'}</button>
           <span className="small muted">넣은 {docs.total}개에서 판매 자료와 제품 목록만 골라, 사본을 빼고 연도별 표준 원장으로 다시 씁니다. 저장하거나 더하지 않습니다.{collecting && ' 200개면 30초쯤 걸립니다.'}</span>
@@ -426,7 +439,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
               <tbody>{issues.slice(0, 30).map((issue, i) => <tr key={i}><td className="small num nw">{issue.location?.cell_ref ?? (issue.location?.row ? `${issue.location.row}행` : '-')}</td><td className="small"><Tag tone={issue.severity === 'ERROR' ? 'bad' : 'warn'}>{issue.severity === 'ERROR' ? '오류' : '경고'}</Tag> {issue.message}</td></tr>)}</tbody></table></div>}
             {draftItem && <div className="legacy">
               {isXlsx(draftItem.file) && <div className="range-slot"><XlsxRangePicker key={draftItem.id} file={draftItem.file} value={draftItem.range} onChange={(range) => patch(draftItem.id, { range, picks: {}, error: '' })} disabled={draftItem.busy || running} /></div>}
-              {ASSISTED.includes(current.slot.entity)
+              {draftItem.rangeRequired && !draftItem.range ? <Notice tone="warn">등록할 원본 표 범위를 다시 적용하세요.</Notice> : ASSISTED.includes(current.slot.entity)
                 ? <IngestAssistPanel key={`${datasetId}-${current.slot.key}-${draftItem.id}-${JSON.stringify(draftItem.range)}`} file={draftItem.file} entity={current.slot.entity} selection={draftItem.range}
                     onSalesTransform={() => {
                       if (!draftItem.range) return;
@@ -452,7 +465,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
                   <p className="small muted">전체 {ledger.total}건 중 {ledger.items.length}건. 발주별로 가장 최근 개정만 보여 줍니다.</p></>}
             </>}
             <div className="actions">
-              {current.item && (!batch || batch.status === 'REJECTED') && <button type="button" className="btn" disabled={current.item.busy || running || !noteOk || (!!current.item.range && !ASSISTED.includes(current.slot.entity))} onClick={() => void register(current.item!).then(finish)}>{current.item.range ? '선택 범위 등록' : Object.keys(current.item.picks).length ? '고른 열로 등록' : '등록'}</button>}
+              {current.item && (!batch || batch.status === 'REJECTED') && <button type="button" className="btn" disabled={current.item.busy || running || (current.item.rangeRequired && !current.item.range) || !noteOk || (!!current.item.range && !ASSISTED.includes(current.slot.entity))} onClick={() => void register(current.item!).then(finish)}>{current.item.range ? '선택 범위 등록' : Object.keys(current.item.picks).length ? '고른 열로 등록' : '등록'}</button>}
               {batch?.status === 'READY_FOR_APPROVAL' && <button type="button" className="btn primary" disabled={busyAny || !actorOk} onClick={() => void approve(current.item, batch).then(finish)}><Icon name="check" />승인</button>}
               {current.item && batch?.status !== 'APPROVED' && <button type="button" className="btn" onClick={() => patch(current.item!.id, { slot: null, manual: true, batch: null })}>다른 종류로 옮기기</button>}
             </div>

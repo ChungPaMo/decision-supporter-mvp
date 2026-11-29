@@ -47,7 +47,20 @@ async def classify_file(request: Request, file: UploadFile = File(...), sample_r
         raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from None
     except ValidationError:
         raise ApiError(422, ErrorCode.REQUEST_INVALID, '분류 입력 한도(20시트·100열·20행·셀 500자)를 확인하세요.') from None
-    return modules.classify(descriptor).model_copy(update={'table_selection': selection})
+    result = modules.classify(descriptor)
+    if not result.registration_hint and name.lower().endswith('.xlsx'):
+        from app.ingest.business_tables import workbook_route
+
+        if selection:
+            return modules.selected_table_classification(result, parsed)
+        elif result.hold or result.recommended_entity in ('inventory', 'product', 'bom', 'monthly_demand'):
+            try:
+                detected = workbook_route(name, data)
+            except FileError as exc:
+                raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from None
+            if detected:
+                return modules.table_classification(result, *detected)
+    return result.model_copy(update={'table_selection': selection})
 
 
 def plan_reply(body):

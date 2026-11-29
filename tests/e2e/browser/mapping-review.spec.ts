@@ -99,10 +99,10 @@ test('inbox inventory and order ledger stay on hold when required business value
   await page.goto('/#ingest');
   const inventory = 'download (25).xlsx';
   await page.locator('input[type=file]').first().setInputFiles(path.join(inbox, inventory));
-  const document = responseFor('/classifications/documents');
+  const document = responseFor('/classifications/file');
   await page.getByRole('button', { name: /분류하기$/ }).click();
   expect((await document).status()).toBe(200);
-  await page.getByLabel(`${inventory}의 자료 종류`, { exact: true }).selectOption('inventory');
+  await expect(page.getByLabel(`${inventory}의 자료 종류`, { exact: true })).toHaveCount(0);
   await page.getByRole('group', { name: '등록 진행' }).getByRole('button', { name: '재고 현황', exact: true }).click();
   await range(page.getByRole('group', { name: `${inventory} 표 범위 선택` }), '조회결과', '6', '7', '10', '9');
   const stock = responseFor('/ingest/preview');
@@ -116,7 +116,7 @@ test('inbox inventory and order ledger stay on hold when required business value
 
   const sales = 'data.xlsx';
   await page.locator('input[type=file]').first().setInputFiles(path.join(inbox, sales));
-  const salesDoc = responseFor('/classifications/documents');
+  const salesDoc = responseFor('/classifications/file');
   await page.getByRole('button', { name: /분류하기$/ }).click();
   expect((await salesDoc).status()).toBe(200);
   const salesSection = page.locator('section').filter({ has: page.getByRole('heading', { name: '판매 원장으로 월별 수요 만들기' }) });

@@ -16,11 +16,12 @@ async function savedForecastDouble(page: Page) {
   await page.route(new RegExp('/forecasts/' + ID), route => route.fulfill({ json: forecast }));
   await page.route(/\/plan-executions(?:\?.*)?$/, route => route.fulfill({ json: { items: [], total: 0 } }));
   await page.goto('/#plan');
+  await expect(page.getByText(/2026년 12월 말까지의 자료로 만든 예측입니다/)).toBeVisible();
   await expect(page.getByRole('button', { name: '미리보기', exact: true })).toBeEnabled();
 }
 
 for (const [filename, slot] of [['BOM_v2.xlsx', 'bom'], ['ERP_2027-01.xlsx', 'product']]) {
-  test('classifier permits explicit selection without writing ' + filename, async ({ page }) => {
+  test('classifier routes the selected table without writing ' + filename, async ({ page }) => {
     const writes: string[] = [];
     page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.startsWith('/batches')) writes.push(r.url()); });
     await page.goto('/#ingest');
@@ -28,8 +29,10 @@ for (const [filename, slot] of [['BOM_v2.xlsx', 'bom'], ['ERP_2027-01.xlsx', 'pr
     const reply = page.waitForResponse(r => new URL(r.url()).pathname === '/classifications/file');
     await page.getByRole('button', { name: /분류하기$/ }).click();
     expect((await reply).status()).toBe(200);
-    await page.getByLabel(filename + '의 자료 종류').selectOption(slot);
-    await expect(page.getByRole('row').filter({ hasText: filename })).toContainText('등록 전');
+    const route = await (await reply).json();
+    expect(route.recommended_entity).toBe(slot);
+    expect(route.table_selection.source_sha256).toHaveLength(64);
+    await expect(page.getByRole('row').filter({ hasText: filename }).first()).toContainText('등록 전');
     expect(writes).toEqual([]);
   });
 }

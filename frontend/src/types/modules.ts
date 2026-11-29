@@ -4,6 +4,7 @@ export type ClassificationResult = {
   candidates: Array<{ entity: import('./api').CoreEntity; score: number; reasons: string[] }>;
   hold: boolean; reasons: string[]; module_version: string;
   // rules-0.4.0: 보류 종류와 CAPA·Routing 등록 안내. 없을 수 있다.
+  table_selection?: import('./ingestion').XlsxTableSelection | null;
   hold_kind?: 'NEEDS_TRANSFORM' | 'OTHER_ROUTE' | 'AMBIGUOUS' | 'UNKNOWN' | null;
   registration_hint?: { entity: 'capacity' | 'routing'; sections: Array<'resources' | 'quantity_limits' | 'hours_budgets' | 'routing_steps'> } | null;
 };

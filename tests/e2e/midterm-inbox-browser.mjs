@@ -108,7 +108,7 @@ try {
     const prior = await existing(file);
     if (prior) return { resumed: true, batch_id: prior.batch_id, status: prior.status };
     await classify([file]);
-    await place(path.basename(file), 'bom');
+    assert.equal(await page.getByLabel(path.basename(file) + '의 자료 종류', { exact: true }).count(), 0);
     await step('제품 구성표').click();
     await photo('01-classification');
     const candidates = await range('Report', 4, 5, 9);
@@ -153,16 +153,21 @@ try {
     return { file: path.basename(file), original_sha256: await sha(file), candidates, batch_id: batch.batch_id,
       status: batch.status, ai_review: mapping.ai_review ?? null, holds: preview.sheets[0].holds };
   });
-  await record('02 original ERP row, correction, validation and PostgreSQL approval', async () => {
+  const originalProduct = await record('02 original ERP row, correction, validation and PostgreSQL approval', async () => {
     const file = path.join(inbox, 'ERP_2027-01.xlsx');
     const product = panel('제품 목록');
     const prior = await existing(file);
     if (prior?.status === 'APPROVED') return { resumed: true, batch_id: prior.batch_id, status: prior.status };
     await classify([file]);
-    await place(path.basename(file), 'product');
+    assert.equal(await page.getByLabel(path.basename(file) + '의 자료 종류', { exact: true }).count(), 0);
     await step('제품 목록').click();
     let batch = prior;
     if (!batch) {
+      const full = await post(button('변환·검증 미리보기', assist), '/ingest/preview', 200);
+      assert.equal(full.file.meta.conversion.workflow, 'mixed');
+      const groups = full.file.meta.conversion.groups;
+      assert.ok(groups.product > 0 && groups.material > 0);
+      assert.equal(groups.product + groups.material, full.file.meta.conversion.source_rows);
       await range('조회결과', 7, 16, 16);
       const mapping = (await post(button('컬럼 후보 보기', assist), '/ingest/classified-mapping', 200)).mapping;
       assert.equal(mapping.table_selection.source_sha256, await sha(file));
@@ -312,6 +317,8 @@ try {
     assert.equal(execution.input_snapshot.forecast_rows.length, 27);
     const sources = execution.input_snapshot.approved_inputs.sources;
     assert.ok(sources.some((source) => source.entity === 'inventory'));
+    assert.ok(sources.some(source => source.batch_id === originalProduct.batch_id && source.entity === 'product'),
+      'Approved original product must reach the persisted planning input');
     const approvedIds = new Map(approved.map((batch) => [batch.id, batch.sha]));
     for (const source of sources) {
       if (approvedIds.has(source.batch_id)) assert.equal(source.source_sha256, approvedIds.get(source.batch_id));

@@ -217,6 +217,7 @@ async def classified_mapping(request: Request, dataset_id: Dataset, master: Mast
                 update={'table_selection': parsed.table_selection})
         except ValidationError:
             raise HTTPException(422, {'code': 'REQUEST_INVALID', 'message': 'Classification descriptor exceeds bounded limits.'}) from None
+        classification = modules.selected_table_classification(classification, parsed)
         selected = entity or (classification.recommended_entity if not classification.hold else None)
         if selected is None and overrides:
             raise HTTPException(422, {'code': 'BAD_COLUMN_OVERRIDES', 'message': 'Choose an entity before specifying columns.'})

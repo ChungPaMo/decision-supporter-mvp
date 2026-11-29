@@ -24,12 +24,26 @@ const failure = (error: unknown) => {
 export function NormalizedRows({ validation }: { validation: ValidationResult }) {
   const rows: Record<string, unknown>[] = validation.sheets.flatMap((sheet) => sheet.records).slice(0, 5);
   const fields = Object.keys(rows[0] ?? {}).filter((field) => field !== 'location' && field !== 'review_required');
-  if (!rows.length) return null;
-  return <details><summary>변환된 표준 데이터 (최대 5행)</summary>
+  const conversion = validation.file?.meta?.conversion;
+  const exampleFields = [...new Set(conversion?.examples.flatMap(row => Object.keys(row)) ?? [])];
+  const titles: Record<string, string> = { row: '원본 행', parent: '부모 품목', component: '구성품', level: '단계',
+    qty_per: '원본 소요량', unit: '단위', base_qty: '기준 수량', base_unit: '기준 단위', qty_per_parent_unit: '부모 단위당 소요량',
+    standard_qty: '환산 수량', standard_unit: '마스터 단위', scrap_rate: '손실률 (소수)', item: '품번', account: '계정구분',
+    on_hand_qty: '기말 재고', warehouse: '창고', reserved_source: '원본 예약량' };
+  return <>
+  {conversion && <div>
+    <p>원본 {conversion.source_rows}행 · 이 유형의 검토 행 {conversion.selected_rows}개
+      {conversion.workflow === 'mixed' && ` · 제품 ${conversion.groups.product}행 / 자재 ${conversion.groups.material}행`}</p>
+    {conversion.examples.length > 0 && <div className="table-scroll"><table><caption>원본 행별 변환 내역 (최대 5행)</caption>
+      <thead><tr>{exampleFields.map(key => <th key={key}>{titles[key] ?? key}</th>)}</tr></thead>
+      <tbody>{conversion.examples.map((row, i) => <tr key={i}>{exampleFields.map(key =>
+        <td key={key}>{String(row[key] ?? '확인 필요')}</td>)}</tr>)}</tbody></table></div>}
+  </div>}
+  {rows.length > 0 && <details><summary>변환된 표준 데이터 (최대 5행)</summary>
     <div className="table-scroll"><table><thead><tr>{fields.map((field) => <th key={field}>{field}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}>{fields.map((field) => <td key={field}>{String(row[field] ?? '—')}</td>)}</tr>)}</tbody>
     </table></div>
-  </details>;
+  </details>}</>;
 }
 
 interface Props {

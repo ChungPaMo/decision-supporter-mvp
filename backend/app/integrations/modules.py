@@ -41,6 +41,31 @@ def registration_route(request: ClassificationInput) -> tuple[RegistrationHint |
     return RegistrationHint(entity=entity, sections=sorted(sections)), False
 
 
+def selected_table_classification(result, parsed):
+    from app.ingest.business_tables import business_table
+
+    if parsed.table_selection and not result.registration_hint:
+        route = business_table(h.name for h in parsed.sheets[0].header)
+        if route:
+            return table_classification(result, route, parsed.table_selection)
+    return result.model_copy(update={'table_selection': parsed.table_selection})
+
+
+def table_classification(result, route, selection=None, count=1):
+    from contracts.interfaces.modules import ClassificationCandidate
+
+    workflow, entity = route
+    reason = f'표 구조에 따른 검토 경로 ({workflow}).'
+    if workflow == 'mixed':
+        reason += ' 계정구분에 따라 제품과 자재를 각각 검토하세요.'
+    if count > 1:
+        reason += f' 기준 시트의 같은 유형 표 {count}개 중 첫 표입니다. 등록할 범위를 확인하세요.'
+    candidates = [ClassificationCandidate(entity=entity, score=1, reasons=[reason]),
+                  *(c for c in result.candidates if c.entity != entity)]
+    return result.model_copy(update=dict(recommended_entity=entity, candidates=candidates, hold=False,
+                                         hold_kind=None, reasons=[reason, *result.reasons], table_selection=selection))
+
+
 def classify(request: ClassificationInput) -> ClassificationOutput:
     try:
         import file_classifier

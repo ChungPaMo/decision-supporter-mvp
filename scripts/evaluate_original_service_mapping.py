@@ -12,7 +12,7 @@ from app.api.ingest_assistance import mapping_evidence
 from app.ingest.table_mapping_policy import apply_table_policy
 from app.config import Settings
 from app.ingest.profiling import parse_analysis_file
-from app.integrations.modules import classify, descriptor
+from app.integrations.modules import classify, descriptor, selected_table_classification
 from app.integrations.upstage import UpstageClient
 from app.integrations.upstage_budget import SolarChatBudget
 from contracts.interfaces.xlsx import XlsxTableSelection
@@ -69,6 +69,7 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--shard', type=int, default=0)
     parser.add_argument('--shards', type=int, default=1)
+    parser.add_argument('--automatic', action='store_true', help='Use service routing without an operator entity selection')
     args = parser.parse_args()
     if not 0 <= args.shard < args.shards:
         parser.error('shard must be within the requested number of shards')
@@ -102,9 +103,10 @@ def main():
                     continue
                 selection = XlsxTableSelection(source_sha256=hashes[name], **{k: v for k, v in box.as_dict().items() if k != 'total_row'})
                 parsed = parse_analysis_file(name, raw, selection)
-                classification = classify(descriptor(parsed))
+                classification = selected_table_classification(classify(descriptor(parsed)), parsed)
                 scope = 'bom' if label['category'] == 'BOM' else SCOPES.get(template)
-                entity = scope or (classification.recommended_entity if not classification.hold else None)
+                auto = classification.recommended_entity if not classification.hold else None
+                entity = auto if args.automatic else scope or auto
                 external = args.mode == 'solar' and entity in ('bom', 'inventory')
                 before = mapping_evidence(settings, provider, parsed, entity, DATASET, None, {}, external) if entity else None
                 after = apply_table_policy(parsed, before, {}) if before else None

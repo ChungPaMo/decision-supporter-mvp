@@ -208,15 +208,31 @@ def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", defa
     for ps in parsed.sheets:
         if sheet is not None and ps.name != sheet:
             continue
-        m = map_sheet(ps, column_overrides, entity)
+        if table_selection:
+            from app.ingest.business_conversion import prepare_table
+            from dataclasses import replace
+            from app.ingest.parsing import Cell, RawRow
+
+            ps, m = prepare_table(parsed, data, ps, entity, column_overrides, master)
+            # Validators use absolute source column numbers for issues and row lookup.
+            offset = table_selection.first_col - 1
+            if offset:
+                ps = replace(ps, width=ps.width + offset,
+                             rows=[RawRow(r.row, [Cell(None, 'empty')] * offset + r.cells) for r in ps.rows])
+        else:
+            m = map_sheet(ps, column_overrides, entity)
         v = VALIDATORS[entity](ps, m, default_unit, master) if m.status == "MAPPED" else None
+        if v is not None and table_selection:
+            for issue in v.issues:
+                if issue.location and issue.location.col and issue.location.col > table_selection.last_col:
+                    issue.location.col = None  # Derived from the block header, not a data-cell address.
         issues = [IssueOut(severity=i.severity, code=i.code, message=i.message, field=i.field, location=_loc(i.location),
                            raw_value=i.raw_value, evidence=i.evidence) for i in (v.issues if v else [])]
         errors += sum(i.severity == "ERROR" for i in issues)
         warnings += sum(i.severity == "WARNING" for i in issues)
         sheets_out.append(SheetOut(
             name=ps.name, status=m.status, header_rows=ps.header_rows, data_rows=len(ps.rows),
-            mapping=[FieldMappingOut(field=f.field, col=f.col, header=f.header, method=f.method, review_required=f.review_required) for f in m.fields.values()],
+            mapping=[FieldMappingOut(field=f.field, col=f.col, header=f.header, method=f.method, review_required=f.review_required) for f in m.fields.values() if not table_selection or f.col <= table_selection.last_col],
             unmapped_headers=m.unmapped_headers,
             holds=[MappingHoldOut(code=h.code, message=h.message, field=h.field, candidates=h.candidates) for h in m.holds],
             validated=v is not None, error_rows=v.error_rows if v else 0, valid_records=len(v.records) if v else 0, issues=issues,

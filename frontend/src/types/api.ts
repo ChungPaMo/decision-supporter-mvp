@@ -51,6 +51,8 @@ export interface Page<T> {
 }
 
 export interface ValidationResult {
+  file?: { meta?: { conversion?: { workflow: string; source_rows: number; selected_rows: number;
+    groups: Record<string, number>; examples: Record<string, string | number | null>[] } } };
   entity: Entity;
   status: BatchStatus;
   approval_required: boolean;
