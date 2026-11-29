@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Literal
 
 from pathlib import Path
@@ -32,6 +33,8 @@ class Settings(BaseSettings):
     ai_mapping_fusion_datasets: frozenset[DatasetId] = Field(default_factory=frozenset)
     ai_mapping_fusion_model_dir: Path | None = None
     ai_mapping_fusion_solar_enabled: bool = False
+    upstage_cost_ledger: Path | None = None
+    upstage_cost_limit_usd: Decimal | None = Field(default=None, gt=0, le=100, decimal_places=9)
     ai_embedding_enabled: bool = False
     document_parse_enabled: bool = False
     information_extract_enabled: bool = False

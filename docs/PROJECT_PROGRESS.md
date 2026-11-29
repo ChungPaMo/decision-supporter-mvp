@@ -1,5 +1,21 @@
 # 충파모 프로젝트 진행상황
 
+2026-11-29 최종 확인 (Windows, 기준 fac750a, 통합 담당). 실제 Edge 8단계 및 브라우저 회귀 11개 통과. BOM 추천 1열 변경과 동일 원본·표 범위·수정값의 DB 보류를 확인했다. ERP 제품 승인 및 기존 판매 자료 기반 예측·계획·What-if 저장 확인. 비DB 1,436 통과·72 건너뜀. [검증 기록](MAPPING_FULL_PIPELINE_INTEGRATION.md#실제-solar-e2e)
+
+### 이전 단계별 기록
+
+2026-11-29 현재 PC, 기준 `fac750a`. 실제 Edge·동결 CPU 모델·Solar·격리 PostgreSQL E2E 8단계 통과. 합성 BOM에서 Solar 8응답으로 추천 2열 변경, 필수 정보 HOLD 유지. 승인 10배치·예측 27행·저장 계획 2건 확인. [실행 기록](MAPPING_FULL_PIPELINE_INTEGRATION.md#실제-solar-e2e)
+
+2026-11-29 (KST), 현재 Windows PC, 기준 `fac750a`. 동결 가중치 2종의 SHA-256 일치와 운영 CPU 로더의 정상 로드를 확인했다. 원본 200개·보조 자료 14개를 재확인하고 Git 제외 루트 `.env`에 `BOM_v2.xlsx`의 합성 원본 지문과 USD 1.00 한도를 설정했다. 실제 Solar 결합 E2E는 `UPSTAGE_API_KEY` 입력 대기다.
+
+2026-11-29 (KST), 현재 Windows PC. 김대영 통합 작업, 기준 `fac750a`. 이 작업에 대한 사용자 승인으로 전용 Docker PostgreSQL 16.6과 Alembic `0010`을 사용했다. Edge 8단계에서 이훤 원본 품목 한 행의 수동 매핑·DB 승인, 원본 BOM·재고·판매의 필수 필드 보류, 기존 판매 원장의 승인 수요 498행→3개월 예측 27행→계획 3안과 What-if 저장까지 확인했다. 변환 이력에서 배치 ID로 검토 대상을 열고, What-if는 실행한 조건으로 결과를 표시하도록 수정했다. 비DB pytest 1,436 통과·72 건너뜀, OpenAPI·Schema·TypeScript·Vite 통과. 비DB 브라우저에서 현재 화면의 매핑 3개 통과, 기존 PPT 화면을 가정한 회귀 8개 실패. 두 가중치와 Upstage 키가 없어 동결 ML과 Solar 실검증이 남았다. Commit·Push는 별도 승인 대기다. [화면·DB 실행 근거](MIDTERM_DEMO_READINESS_20261129.md#현재-windows-pc의-격리-postgresql-및-edge-검증)
+
+2026-11-29 (KST), 보조 Windows PC. 기준 `fac750a`에서 매핑 검증 원본을 `f874ddeb`의 이훤 XLSX 200개로 고정했다. 원본 200개 바이트와 기존 계획 보조 자료 14개의 지문을 확인했다. 이훤의 기존 표 탐지 모듈을 범위 선택 UI에 연결했다. `BOM_v2.xlsx`의 후보 3개, 좌표 수정, 수동 매핑, 필수 역할 HOLD를 Chromium에서 확인했다. 비DB 브라우저 1개·API/계약 2개 및 TypeScript·Vite 통과. 실모델·Solar와 PostgreSQL 승인부터 예측·계획·What-if는 미실행이며 Commit·Push는 별도 승인 대기다. [승인된 개발 PC 인계](MIDTERM_DEMO_READINESS_20261129.md#원본-200개-기준--승인된-개발-pc-인계)
+
+2026-11-29 (KST), 보조 Windows PC. 기준 `fac750a`에서 중간평가 최우선 순위를 기존 원본을 사용하는 서비스 E2E로 변경했다. 김대영 범위의 선택 표 등록·재검증·승인 계약과 정마나미 담당 자료 넣기 화면의 최소 연결을 적용했다. 실제 Chromium 3개와 비DB API·계약 39개 통과. 이훤 inbox `BOM_v2.xlsx`, `download (25).xlsx`, `data.xlsx`는 분류 후 직접 범위를 선택하고 필수 정보 누락에 HOLD하는 흐름을 확인했다. 기존 프로젝트 `판매현황_2026.csv`는 저장 없이 18,346행을 108개 월수요로 변환했다. 실가중치·Solar·PostgreSQL 승인 이후 예측·계획·What-if 실검증과 Commit·Push는 남았다. [단계별 검증](MIDTERM_DEMO_READINESS_20261129.md#제출-준비--보조-windows-pc의-기존-inbox-경로)
+
+2026-11-29 (KST), 보조 Windows PC. 김대영 담당 범위의 기준 `fac750a`에서 합성 출처·데이터셋·동의·비용 조건부 Solar 검토를 두 일반 추천 API에 연결했다. Preview·Mini·Pro, 역방향·전문·후보별 검토 및 로컬 복귀를 HTTP 대역으로 확인했다. 비DB 1,435 통과·72 건너뜀, OpenAPI·Schema·TypeScript·Vite 통과. 실제 Chromium의 BOM 분류·표 선택·수동 매핑 재확인 1개 통과, 기존 브라우저 모음 8개는 이전 화면의 선택자·텍스트가 맞지 않아 실패했다. 가중치·봉인 자료·키 부재로 실모델·Solar·성능 비교는 미실행이며 신규 유료 호출과 비용은 0이다. 정마나미 담당 화면 동의·결과 연결, 승인된 개발 PC의 실DB E2E, Commit·Push 검토가 남았다. [통합 및 검증 근거](MAPPING_FULL_PIPELINE_INTEGRATION.md)
+
 2026-11-29 (KST), 메인 Windows PC. 김대영이 `5d47dd9` 기준의 중간평가 검증 변경과 함께 사용할 루트 실행 가이드를 작성했다. 새 체크아웃의 clone·fast-forward·기본 및 CPU AI 의존성 설치와 모델 2종 로드를 확인했고 기존 DB와 분리된 수동 시연 실행에서 React·FastAPI·데이터셋·Ctrl+C 정리를 확인했다. 실행 가이드와 시연 작업 8개를 같은 변경으로 반영한다. [Windows 실행 가이드](../RUN_GUIDE.md)
 
 2026-11-29 (KST), 메인 Windows PC. 로컬과 원격 main `5d47dd9`에서 공식 합성 파일 10개 등록·승인, 판매 정제 86,214→498행, 선택 XLSX 변환 이력, 3개월 예측 27행, 계획 3종 비교·BASE 저장·재사용, What-if 2종 저장, 이력 복원까지 Edge 11단계를 확인했다. 현재 입고 원장에 취소 개정이 승인된 뒤에도 What-if가 저장된 부모의 입고 잔량을 사용하도록 화면을 수정했다. 비DB 1,432통과·69건너뜀, OpenAPI·Schema·TypeScript·Vite 통과. 전용 회귀 SQL은 롤백 후 63개 테이블 지문 일치, 시연 임시 DB는 종료했다. 기본 AI 추천 유지, 신규 Solar 호출 0. 일반 BOM·재고 XLSX 선택 범위는 추천용이며 판매 변환은 선택 범위 저장을 지원한다. [실행 방법과 시연 증거](MIDTERM_DEMO_READINESS_20261129.md)

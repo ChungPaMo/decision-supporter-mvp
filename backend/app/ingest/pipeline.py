@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 from contracts.interfaces.receipts import ReceiptRevisionInput
+from contracts.interfaces.xlsx import XlsxTableSelection
 
 from app.ingest.mapping import map_sheet
 from app.ingest.parsing import ParsedFile, parse_file
@@ -162,6 +163,7 @@ class PreviewOut(BaseModel):
     blocking_error_count: int
     warning_count: int
     sheets: list[SheetOut]
+    table_selection: XlsxTableSelection | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 def _loc(l) -> LocationOut | None:
@@ -190,11 +192,17 @@ def _record_out(r):
 
 
 def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", default_unit: str | None = None,
-                column_overrides: dict[str, str] | None = None, sheet: str | None = None, master: MasterData | None = None) -> PreviewOut:
+                column_overrides: dict[str, str] | None = None, sheet: str | None = None, master: MasterData | None = None,
+                *, table_selection: XlsxTableSelection | None = None) -> PreviewOut:
     """FileError 는 그대로 올라간다(API 가 변환). master 를 주면 승인된 제품 마스터와도 대조한다."""
     if entity not in ENTITIES:
         raise ValueError(f"지원하지 않는 entity: {entity}")
-    parsed: ParsedFile = parse_file(filename, data)
+    if table_selection is None:
+        parsed: ParsedFile = parse_file(filename, data)
+    else:
+        from app.ingest.xlsx_layout import parse_selected_xlsx
+
+        parsed = parse_selected_xlsx(filename, data, table_selection)
     sheets_out: list[SheetOut] = []
     errors = warnings = 0
     for ps in parsed.sheets:
@@ -223,7 +231,8 @@ def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", defa
     else:
         status = "READY_FOR_APPROVAL"
     return PreviewOut(entity=entity, file=FileOut(name=parsed.filename, format=parsed.format, size_bytes=parsed.size_bytes, sha256=parsed.sha256, meta=parsed.meta),
-                      status=status, master_data_checked=master is not None, blocking_error_count=errors, warning_count=warnings, sheets=sheets_out)
+                      status=status, master_data_checked=master is not None, blocking_error_count=errors, warning_count=warnings,
+                      sheets=sheets_out, table_selection=table_selection)
 
 
 def result_digest(preview: PreviewOut, settings: dict | None = None) -> str:

@@ -109,8 +109,33 @@ def preview_cell(cell, row: int, col: int) -> dict:
     return {'row': row, 'col': col, 'kind': kind, 'value': value}
 
 
+def detect_table_candidates(sheet, sha: str) -> list[XlsxTableSelection]:
+    from file_classifier.tables import MAX_COLS, MAX_ROWS as DETECTION_ROWS, find_tables
+
+    last_row, last_col = min(DETECTION_ROWS, sheet.max_row), min(MAX_COLS, sheet.max_column)
+    spans = tuple(sheet.merged_cells.ranges)
+    merged = {(row, col) for span in spans if span.max_col > span.min_col
+              for row in range(span.min_row, min(span.max_row, last_row) + 1)
+              for col in range(span.min_col, min(span.max_col, last_col) + 1)}
+    grid = list(sheet.iter_rows(max_row=last_row, max_col=last_col, values_only=True))
+    candidates = []
+    for area in find_tables(grid, sheet.title, merged):
+        if area.data_end_row == last_row and last_row < sheet.max_row:
+            continue  # The detector may have stopped in the middle of a table.
+        if any(intersects(span, area.header_row, area.data_end_row, area.first_col, area.last_col) for span in spans):
+            continue
+        candidates.append(XlsxTableSelection(
+            source_sha256=sha, sheet=sheet.title, header_row=area.header_row,
+            data_start_row=area.data_start_row, data_end_row=area.data_end_row,
+            first_col=area.first_col, last_col=area.last_col))
+        if len(candidates) == 25:
+            break
+    return candidates
+
+
 def inspect_xlsx(filename: str, data: bytes, sheet_name: str | None,
-                 row_start: int, row_limit: int, col_start: int, col_limit: int) -> XlsxLayoutReply:
+                 row_start: int, row_limit: int, col_start: int, col_limit: int,
+                 *, detect_tables: bool = False) -> XlsxLayoutReply:
     name, sha = xlsx_identity(filename, data)
     with workbook_layout(data) as workbook:
         sheets = [XlsxSheetLayout(name=sheet.title, visibility=sheet.sheet_state,
@@ -130,7 +155,8 @@ def inspect_xlsx(filename: str, data: bytes, sheet_name: str | None,
                  for row, strip in enumerate(sheet.iter_rows(min_row=row_start, max_row=last_row, min_col=col_start,
                                                             max_col=last_col), row_start)
                  for col, cell in enumerate(strip, col_start)]
-        return XlsxLayoutReply(filename=name, source_sha256=sha, sheets=sheets,
+        candidates = detect_table_candidates(sheet, sha) if detect_tables else None
+        return XlsxLayoutReply(filename=name, source_sha256=sha, sheets=sheets, table_candidates=candidates,
                                window={'sheet': sheet.title, 'first_row': row_start, 'last_row': last_row,
                                        'first_col': col_start, 'last_col': last_col, 'cells': cells,
                                        'hidden_columns': sorted(hidden), 'merged_ranges': merged[:200],

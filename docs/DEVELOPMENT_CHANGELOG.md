@@ -2470,3 +2470,165 @@
 
 **관련 자료**
 - [루트 실행 가이드](../RUN_GUIDE.md) · [전체 Edge 검증과 캡처](MIDTERM_DEMO_READINESS_20261129.md)
+
+### 2026-11-29 — 일반 컬럼 추천의 Solar 근거 결합 연결
+
+**Git**
+- 시작 Commit: `fac750a294de4f48db83738027cac83acd3c72c3`
+- 완료 Commit: 검토 및 별도 승인 대기. 예정 제목 `feat: integrate live evidence into general column mapping`.
+- 브랜치: `main`
+
+**작업 목적**
+- 일반 BOM·재고 XLSX 범위 매핑에서 합성 데이터 사용 동의가 있는 경우 전체 근거를 서버가 결합하도록 한다.
+
+**구현 내용**
+- `ingest_assistance.py`의 두 기존 라우트에 요청별 동의와 최종 추천 상태를 추가했다. `mapping_fusion_service.py`와 `mapping_fusion_solar.py`에서 직접·역방향·전문·후보별 검토를 결합하고 장애 시 로컬 결과로 복귀한다.
+- `upstage_budget.py`와 공용 의존성에 단일 호스트 원자적 비용 원장을 연결했다. 외부 전송은 운영자 합성 확인과 업로드 SHA-256의 쌍을 확인한 뒤 실행한다.
+
+**검증 결과**
+- 2026-11-29 보조 Windows PC, 비DB pytest 1,435 통과·0 실패·72 건너뜀. 집중 15개, OpenAPI·Schema, TypeScript·Vite 및 Python 의존성 점검 통과.
+- 실제 Chromium의 기존 BOM 파일 분류→표 범위→수동 매핑 검토 1개 통과. 기존 브라우저 모음 8개는 이전 화면 선택자·텍스트가 맞지 않아 실패했다. 모델 대역·HTTP 대역 사용을 실모델·공급사 응답과 구분한다. 신규 Solar 호출 0과 비용 USD 0.
+
+**기술적 결정**
+- 운영 요청은 헤더, 집계 형식, 표 관계로 검토 정보를 전달한다. 기존 동결 연구에서 보관된 응답과 셀 예시를 쓴 프롬프트와 차이가 있다. 추천에서 사용자 확정 및 등록·승인 상태를 바꾸지 않는다.
+
+**남은 문제**
+- 검증된 가중치 두 개, H·I·Phase 9 원본, 승인된 로컬 키와 합성 출처가 필요하다. 정마나미 담당 화면 연결과 선택 범위 일반 등록 계약, 실공급사 및 별도 개발 PC의 실DB 회귀가 남았다. Git Commit·Push는 별도 승인 대기다.
+
+**관련 자료**
+- [통합 보고서](MAPPING_FULL_PIPELINE_INTEGRATION.md) · [실행 가이드](../RUN_GUIDE.md)
+
+### 2026-11-29 — 중간평가 준비용 기존 원본 등록 흐름 연결
+
+**Git**
+- 시작 Commit: `fac750a294de4f48db83738027cac83acd3c72c3`
+- 완료 Commit: 별도 검토 승인 대기. 예정 제목 `feat: carry reviewed workbook ranges through ingestion`.
+- 브랜치: `main`
+
+**작업 목적**
+- 기존 inbox 원본에서 문서 분류·적용, 표 범위와 AI 검토, 변환·검증 및 등록 사이의 중단을 제거한다.
+
+**구현 내용**
+- `IngestPage`, `IngestAssistPanel`, `SalesTransformPanel`에서 문서 유형과 등록 HOLD를 구분하고, 외부 AI 요청 동의와 표준 데이터 미리보기, 필수 열 보류 사유를 표시한다.
+- `ingest.py`, `batches.py`, `batches/service.py`에서 선택 범위와 원본 SHA를 미리보기·등록·재검증·승인에 연결했다. 기존 검증 JSON과 결과 지문을 사용한다.
+- Windows CMD 실행 가이드에 기존 의존성과 Uvicorn·Vite 직접 실행 명령을 명시했다.
+
+**검증 결과**
+- 보조 Windows PC, 2026-11-29. 실제 Chromium 3개, 비DB API·계약 39개, OpenAPI 스냅샷, TypeScript·Vite 통과. 기존 프로젝트 14개 원본 지문 일치. 기존 판매 원장 18,346행→108개 월수요 미리보기, 오류 0.
+- 실모델 가중치 로드 및 Solar 호출, PostgreSQL 승인부터 예측·계획·What-if까지는 미실행이다.
+
+**기술적 결정**
+- 원본 XLSX 데이터와 SHA를 보존하고 좌표를 추가한다. 검증 결과가 HOLD면 승인하지 않는다. 신규 합성 원본을 생성하거나 주문 단위·재고 기준일·BOM 식별자를 임의로 채우지 않는다.
+
+**남은 문제**
+- 승인된 기존 개발 PC에서 실DB와 검증된 로컬 모델로 단계별 확인이 필요하다. 활성 합성 파일·키·비용 예산을 갖춘 환경에서 실제 Solar 반영을 검증한다. 전체 UI 기존 테스트 이름·구조 수정은 추가 과제다.
+
+**관련 자료**
+- [중간평가 검증 및 단계별 결과](MIDTERM_DEMO_READINESS_20261129.md#제출-준비--보조-windows-pc의-기존-inbox-경로) · [실행 가이드](../RUN_GUIDE.md)
+
+### 2026-11-29 — 동결 inbox 원본 확인과 표 탐지 화면 연결
+
+**Git**
+- 시작 Commit: `fac750a294de4f48db83738027cac83acd3c72c3`
+- 완료 Commit: 검토 및 별도 승인 대기. 예정 제목 `feat: expose detected ranges for midterm ingestion`.
+- 브랜치: `main`
+
+**작업 목적**
+- `f874ddeb`의 원본 사용을 보장하고 표 탐지와 실제 자료 넣기 화면 사이를 연결한다.
+
+**구현 내용**
+- `verify_midterm_corpus.py`에 원본과 기존 계획 보조 자료의 읽기 전용 지문 확인을 추가했다.
+- 기존 이훤 탐지 모듈의 좌표를 `xlsx-layout` 응답과 `XlsxRangePicker` 범위 초안에 연결했다. 사용자가 기존 버튼으로 검토 후 적용한다.
+
+**검증 결과**
+- 2026-11-29 보조 Windows PC. 원본 XLSX 200개와 기존 보조 자료 14개 지문 일치. Chromium 1개, 비DB API·계약 2개, OpenAPI 스냅샷, TypeScript·Vite 통과. 실제 브라우저에서 사용한 원본은 `BOM_v2.xlsx`다.
+
+**기술적 결정**
+- 탐지 후보는 원본 SHA에 묶고 기존 범위 검증·등록·승인 게이트를 유지한다. 새 데이터와 모델을 만들거나 전수 매핑을 측정하지 않는다.
+
+**남은 문제**
+- 승인된 개발 PC에서 검증된 모델·서버 키와 격리 PostgreSQL을 준비한 뒤 실제 등록부터 예측·계획·What-if까지 확인해야 한다. 등록에 필요한 근거가 부족한 원본은 HOLD로 유지한다.
+
+**관련 자료**
+- [원본 200개 기준 개발 PC 인계](MIDTERM_DEMO_READINESS_20261129.md#원본-200개-기준--승인된-개발-pc-인계)
+
+### 2026-11-29 — 동결 inbox 원본과 격리 PostgreSQL의 실제 브라우저 E2E
+
+**Git**
+- 시작 Commit: `fac750a294de4f48db83738027cac83acd3c72c3`
+- 완료 Commit: 변경 검토 및 별도 승인 대기. 예정 제목 `fix: verify frozen inbox through the live midterm workflow`.
+- 브랜치: `main`
+
+**작업 목적**
+- 현재 Windows PC에서 이훤의 `f874ddeb` 원본을 실제 서비스에 올리고, 승인부터 예측과 생산계획·What-if까지 연결한다.
+
+**구현 내용**
+- `tests/e2e/run_midterm_demo.py`에 기존 원본과 보조 자료를 쓰는 실행·검증 모드를 추가했다. 전용 임시 PostgreSQL을 확인한 뒤 마이그레이션하고 Uvicorn·Vite의 일반 포트를 사용한다. `tests/e2e/midterm-inbox-browser.mjs`는 Edge의 버튼으로 승인·예측·계획 저장을 실행한다.
+- `IngestPage.tsx`에서 판매 변환 이력이 지정한 배치를 ID로 표시하고 변경된 배치 버전의 검증을 다시 읽도록 했다. 별도 월수요 파일이 대기 중인 경우도 확인했다.
+- `PlanPage.tsx`에서 What-if 결과에 해당 계산의 조건을 표시한다. 대기 중인 입력을 바꾸면 다시 계산할 때까지 새 조건 저장이 비활성화된다.
+
+**검증 결과**
+- 2026-11-29, 현재 Windows PC. Edge + FastAPI + PostgreSQL 16.6(마이그레이션 `0010`) 8단계 통과. Git 원본 XLSX 200개 및 기존 보조 자료 14개 지문 일치. PostgreSQL 읽기 전용 조회에서 승인 10배치, 월수요 498행, 예측 1건·27행, 계획 2건, 변환 원본 5건 확인.
+- 비DB pytest 1,436 통과·72 건너뜀. OpenAPI·Schema 11개, TypeScript·Vite, Python 의존성과 `git diff --check` 통과.
+- 비DB 브라우저는 현재 화면의 매핑 검사 3개 통과, 이전 진입 화면의 선택자를 참조하는 `shell.spec.ts`·`handoff.spec.ts` 8개 실패. [실행 로그](../.artifacts/midterm-inbox-e2e/non-db-browser.log)
+
+**기술적 결정**
+- `ERP_2027-01.xlsx`에서 확인 가능한 제품 한 행만 승인했다. BOM·재고·판매 원본의 필수 근거가 부족한 경우에는 보류를 표시했다. 승인된 기존 프로젝트 판매 원장과 계획 자료로 후속 단계의 출처를 검증했다.
+- 새 DB는 별도 임시 컨테이너·loopback 임의 포트·tmpfs에 두고 검증 후 정리했다.
+
+**남은 문제**
+- `robust.pt`, `exact-relations.joblib` 및 로컬 `UPSTAGE_API_KEY` 확보 후 같은 PC에서 실가중치 로드, Solar 호출, 근거 결합 반영을 확인해야 한다. 이번 신규 호출은 0회다. Commit·Push는 변경 검토 후 별도 승인 대기다.
+
+**관련 자료**
+- [현재 PC의 단계별 증거](MIDTERM_DEMO_READINESS_20261129.md#현재-windows-pc의-격리-postgresql-및-edge-검증) · [실행 가이드](../RUN_GUIDE.md)
+
+### 2026-11-29 — 동결 가중치 복원 확인 및 로컬 E2E 환경 설정
+
+**Git** · `main`, 시작 `fac750a`, Commit·Push 승인 대기.
+
+**작업 목적 및 구현 내용** · Git 제외 루트 `.env`에 모델·PostgreSQL·Solar·예산 설정을 적용했다.
+
+**검증 결과** · 현재 Windows PC에서 운영 로더로 두 모델의 SHA 및 CPU 로드를 확인했다. 원본 200개와 보조 자료 14개 지문 일치, Settings 파싱 통과.
+
+**기술적 결정** · 외부 검토는 E2E에 쓰는 합성 BOM 원본 지문과 해당 데이터셋에 한정했다.
+
+**남은 문제** · 로컬 키 입력 후 실제 Solar 결합 E2E를 검증한다. 신규 API 호출 0회.
+
+**관련 자료** · [실행 가이드](../RUN_GUIDE.md)
+
+### 2026-11-29 — 실제 Solar 및 PostgreSQL 브라우저 검증
+
+**Git** · 시작 `fac750a`, main, Commit·Push 승인 대기.
+
+**작업 목적 및 구현 내용** · 기존 통합 경로를 키 설정 후 현재 PC에서 검증했다.
+
+**검증 결과** · 실제 Edge 8단계 통과. 동결 모델과 Solar 8응답을 결합해 추천 2열 변경. 승인 배치 10건, 예측 27행, 계획 2건을 SQL로 확인하고 격리 DB를 정리했다.
+
+**기술적 결정 및 남은 문제** · 기존 합성 BOM만 전송했다. 내부 원장 USD 0.002269960. 기존 비DB 레거시 UI 회귀 8개는 별도 과제다.
+
+**관련 자료** · [실제 Solar E2E](MAPPING_FULL_PIPELINE_INTEGRATION.md#실제-solar-e2e)
+
+### 2026-11-29 — 실제 서비스 최종 매핑과 화면 회귀 마무리
+
+**Git**
+- 시작 Commit: fac750a
+- 완료 Commit 조회: `git log main -1 --format=%H --fixed-strings --grep='feat: complete evidence fusion in the live ingestion workflow'`
+- 브랜치: main
+
+**작업 목적**
+- 실제 추천 화면부터 배치 등록 및 계획 저장까지 검증.
+
+**구현 내용**
+- 최종 추천 표시와 동일 원본·범위·수정값 등록 검증. 이전 PPT 화면을 가정한 회귀 8개를 현재 UI 동작에 맞춰 수정. RUN_GUIDE 실행 환경 갱신.
+
+**검증 결과**
+- Windows Edge·Solar 3종·CPU 모델·격리 PostgreSQL 8단계 통과. 최종 실행에서 BOM 추천 1열 변경. 승인 10배치, 월수요 498행, 예측 27행, 저장 계획 2건. 브라우저 회귀 11개 및 비DB pytest 1,436개 통과, 72개 건너뜀. TypeScript·Vite 통과.
+
+**기술적 결정**
+- 결합 후보와 사용자 입력을 구분해 등록하고 필수 업무 정보가 부족하면 보류한다.
+
+**남은 문제**
+- 원본 BOM의 필수 업무 정보 보완 후 승인은 미검증. 200개 전수 평가는 후속 범위.
+
+**관련 자료**
+- [최종 통합](MAPPING_FULL_PIPELINE_INTEGRATION.md) · [실행 안내](../RUN_GUIDE.md)

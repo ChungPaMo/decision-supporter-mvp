@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from starlette.concurrency import run_in_threadpool
 
 from app.api.ingest_assistance import Dataset, file_error, parse_json_object, parse_table_selection
+from app.api.upstage_dependency import Provider, get_upstage_client, require_unambiguous_opt_in
 from app.config import Settings, get_settings
 from app.errors import ERROR_RESPONSES
 from app.ingest.ai_documents import parse_document
@@ -14,25 +15,13 @@ from app.ingest.ai_mapping import mapping_review
 from app.ingest.parsing import MAX_BYTES, FileError
 from app.ingest.profiling import parse_analysis_file
 from app.ingest.recommendation import recommend
-from app.integrations.upstage import ApprovedSource, MIME, UpstageClient
+from app.integrations.upstage import ApprovedSource, MIME
 from contracts.interfaces.ai_ingestion import AIDocumentReply, AIMappingReply
 from contracts.interfaces.ingestion import Entity
 
 
 router = APIRouter(prefix='/ingest', tags=['ingest-ai-review'], responses=ERROR_RESPONSES)
 Config = Annotated[Settings, Depends(get_settings)]
-
-
-def get_upstage_client(request: Request, settings: Config) -> UpstageClient:
-    return UpstageClient(settings, getattr(request.app.state, 'upstage_cost_tracker', None))
-
-
-Provider = Annotated[UpstageClient, Depends(get_upstage_client)]
-
-
-async def require_unambiguous_opt_in(request):
-    if len((await request.form()).getlist('external_review')) > 1:
-        raise HTTPException(422, {'code': 'REQUEST_INVALID', 'message': 'Provide a single external_review value.'})
 
 
 def review_mapping_file(settings, provider, dataset_id, filename, content, selection, entity, overrides, requested):

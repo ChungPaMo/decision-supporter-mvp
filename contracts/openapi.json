@@ -1136,6 +1136,11 @@
             ],
             "title": "Entity"
           },
+          "external_review": {
+            "default": false,
+            "title": "External Review",
+            "type": "boolean"
+          },
           "file": {
             "contentMediaType": "application/octet-stream",
             "title": "File",
@@ -1310,6 +1315,18 @@
             "description": "CLIENT_UPLOAD | PUBLIC_DEMAND | SYNTHETIC (후자 둘은 source_note 필수)",
             "title": "Source Type",
             "type": "string"
+          },
+          "table_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON XlsxTableSelection. The original workbook and range are preserved.",
+            "title": "Table Selection"
           }
         },
         "required": [
@@ -1406,6 +1423,11 @@
             "title": "Entity",
             "type": "string"
           },
+          "external_review": {
+            "default": false,
+            "title": "External Review",
+            "type": "boolean"
+          },
           "file": {
             "contentMediaType": "application/octet-stream",
             "title": "File",
@@ -1482,6 +1504,18 @@
             ],
             "description": "XLSX 에서 이 시트만 처리",
             "title": "Sheet"
+          },
+          "table_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON XlsxTableSelection for an explicit XLSX range",
+            "title": "Table Selection"
           }
         },
         "required": [
@@ -5000,6 +5034,52 @@
         "title": "LocationOut",
         "type": "object"
       },
+      "MappingAIReviewStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "changed_columns": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Changed Columns",
+            "type": "integer"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "DISABLED",
+              "BLOCKED",
+              "NOT_NEEDED",
+              "REVIEW",
+              "HOLD",
+              "UNAVAILABLE"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MappingAIReviewStatus",
+        "type": "object"
+      },
       "MappingCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -5073,6 +5153,16 @@
       "MappingReply": {
         "additionalProperties": false,
         "properties": {
+          "ai_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MappingAIReviewStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "approval_required": {
             "const": true,
             "default": true,
@@ -7099,6 +7189,16 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "table_selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XlsxTableSelection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "warning_count": {
             "title": "Warning Count",
@@ -9877,6 +9977,21 @@
             "pattern": "^[0-9a-f]{64}$",
             "title": "Source Sha256",
             "type": "string"
+          },
+          "table_candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/XlsxTableSelection"
+                },
+                "maxItems": 25,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Candidates"
           },
           "window": {
             "anyOf": [
@@ -13872,6 +13987,18 @@
               "minimum": 1,
               "title": "Col Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Suggest bounded table ranges in the selected worksheet",
+            "in": "query",
+            "name": "detect_tables",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Suggest bounded table ranges in the selected worksheet",
+              "title": "Detect Tables",
+              "type": "boolean"
             }
           }
         ],

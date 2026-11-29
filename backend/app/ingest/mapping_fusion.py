@@ -246,6 +246,30 @@ def unresolved(rows, decisions, active, views):
     return False
 
 
+def apply_typed(rows, current, protected, neural, verifier, views, active, statuses):
+    """Apply the frozen v2 candidate verdict gate with independent corroboration."""
+    locks = list(current)
+    proposals = [{} for _ in rows]
+    for i in active:
+        row, old, n, v = rows[i], current[i], neural[i], verifier[i]
+        if protected[i]:
+            continue
+        families, _, _ = view_support(views, i)
+        direct = [role for role in row['guard'] if allowed(row, role) and statuses.get((i, role)) == 'DIRECT']
+        old_status = statuses.get((i, old))
+        if len(direct) == 1:
+            field = direct[0]
+            support = families.get(field, ())
+            corroborated = support and (n.get(field, 0.) >= POLICY['review'] or
+                                        v.get(field, 0.) >= POLICY['verifier'] or len(support) >= 2)
+            if corroborated and (not old or old_status in {'CONTRADICTED', 'DERIVED'}):
+                proposals[i][field] = 2. + n.get(field, 0.) + v.get(field, 0.)
+                locks[i] = None
+        elif old_status == 'DERIVED' and (lead(n) in OTHER or lead(v) in OTHER):
+            locks[i] = None
+    return direct_decisions(rows, proposals, 0., locks)
+
+
 def evidence(observed, views, *, mode, local_floor, provider_floor):
     offers, locks, states = [], [], []
     for i, col in enumerate(observed):

@@ -1,5 +1,78 @@
 # 중간평가 전체 MVP 시연 · 2026-11-29
 
+## 현재 Windows PC의 격리 PostgreSQL 및 Edge 검증
+
+2026-11-29 KST, 사용자 승인으로 이 PC에서 Docker Desktop의 PostgreSQL 16.6에 새 임시 DB를 생성하고 Alembic `0010`을 적용했다. 기존 FastAPI·Vite 앱을 `8000`·`5173`에서 실행했다. 이훤의 `f874ddeb` XLSX 200개를 Git 바이트와 대조하고, 기존 계획 보조 자료 14개의 SHA-256을 검증했다.
+
+| UI 단계 | 결과 |
+| --- | --- |
+| 분류·적용·표 탐지 | `BOM_v2.xlsx`에서 표 후보 3개를 탐지하고 Report 헤더 4행, 데이터 5~9행을 적용했다. |
+| 컬럼 지정·변환·검증 | `ERP_2027-01.xlsx` 조회결과 헤더 7행·데이터 16행에서 단위 F열을 직접 지정해 재검증했다. 승인 전 제품이 조회되지 않음을 확인했다. |
+| 원본 재고·판매의 누락 처리 | `download (25).xlsx`는 재고 기준일·품목 유형·보유량을 확정하지 못해 `MAPPING_HOLD`, `data.xlsx`는 단위 열을 찾지 못해 `TRANSFORM_MAPPING_HOLD`였다. |
+| PostgreSQL 등록·승인 | 원본 제품 `CP-R3-3012` 1행 승인. `BOM_v2.xlsx`는 부족한 필수 역할을 안내하고 `MAPPING_HOLD`로 저장했으며 승인 버튼은 노출되지 않았다. 계획 입력에 필요한 기존 제품·자재·BOM·재고·설비·공정 자료 8개를 별도로 승인했다. |
+| 판매 변환·월수요 승인 | 기존 `판매현황_2022.csv`~`판매현황_2026.csv`에서 86,214행을 월별 수요 498행으로 변환해 승인했다. 행 오류 0, 취소 887행 제외, 반품 1,343행 별도 집계. |
+| 수요예측 | 승인한 변환 배치의 ID·SHA를 입력 계보에서 확인. 9개 제품의 3개월 예측 27행. 원본에서 승인한 제품 1행은 이 예측 기간에 승인된 판매 수요가 없었다. |
+| 계획 비교·What-if | 기준형 93,481 EA (`UNVERIFIED`), 안정형 96,583 EA (`INFEASIBLE`), 비용절감형 88,225 EA (`INFEASIBLE`). 수요 1.2배에서 각각 95,628/96,580/88,225 EA였고 세 안 모두 `INFEASIBLE`이었다. What-if를 부모 계획과 별도 저장하고 이력에서 다시 열었다. |
+| 동결 ML과 Solar | 화면에서 동의 요청을 보냈고 운영 API는 `BLOCKED / FUSION_SCOPE_UNAVAILABLE`로 규칙 기반 후보를 반환했다. 두 가중치와 키가 현재 PC에서 확인되지 않아 동결 ML 추론, Solar 실호출·결과 반영은 미검증이다. 신규 Solar 0회, USD 0. |
+
+Edge 8단계가 통과했다. 읽기 전용 PostgreSQL 조회에서 승인 10배치, 수요 498행, 예측 실행 1건·27행, 계획 실행 2건, 판매 변환 이력 1건·원본 5건, 레거시 스키마 배치 0건을 확인했다. 새 원본 생성·가중치 학습·전수 매핑 성능 측정은 수행하지 않았다. [브라우저 검증 결과](../.artifacts/midterm-inbox-e2e/browser-steps.json) · [PostgreSQL 검증 결과](../.artifacts/midterm-inbox-e2e/committed-sql-counts.json)
+
+[표 탐지](../.artifacts/midterm-inbox-e2e/02-detected-range.png) · [매핑](../.artifacts/midterm-inbox-e2e/03-mapping.png) · [원본 DB 승인](../.artifacts/midterm-inbox-e2e/07-original-erp-approved.png) · [판매 변환](../.artifacts/midterm-inbox-e2e/10-sales-transform.png) · [예측](../.artifacts/midterm-inbox-e2e/12-forecast.png) · [생산계획](../.artifacts/midterm-inbox-e2e/13-plan-comparison.png) · [What-if](../.artifacts/midterm-inbox-e2e/14-what-if-comparison.png)
+
+가중치는 `.artifacts/mapping-mvp-20261129/models/`에 두고 로컬 `UPSTAGE_API_KEY`를 설정한다. 검증된 인계 파일의 SHA와 위치는 [모델 복원 절차](MAPPING_MVP_INTEGRATION_20261129.md)에 있다. [팀 실행 가이드](../RUN_GUIDE.md)를 사용한다.
+
+## 원본 200개 기준 · 승인된 개발 PC 인계
+
+아래는 현재 PC의 PostgreSQL 사용이 승인되기 전에 남긴 초기 검증 기록이다. 현재 실행 절차와 상태는 위 섹션을 따른다.
+
+현재 매핑 검증 원본은 `f874ddeb`의 `modules/file_classifier/samples/inbox/`에 있는 XLSX 200개다. 보조 Windows PC에서 200개 전부의 파일명과 바이트를 Git 원본과 대조했고, `.artifacts/ingestion-e2e-dataset`의 기존 보조 자료 14개도 SHA-256이 일치했다. 8종·41개 템플릿·422표·3,605열은 [이전 원본 카탈로그 기록](MAPPING_CLASSIFIER_CORPUS_20261125.md)이다. 이번에는 전수 매핑 점수를 측정하지 않았다.
+
+이번 Chromium 검증에서 `BOM_v2.xlsx`의 Report 시트에 헤더 4·20·35행의 표 후보 세 개가 나타났다. 첫 후보의 데이터 5~16행을 확인하고 끝 행을 9로 고쳐 적용했다. 이후 수동 열 지정과 변환·검증 미리보기, 필수 역할 HOLD, DB 비활성 환경의 등록 차단을 확인했다. Chromium 1개, 비DB API·계약 2개, TypeScript·Vite 통과. 표 탐지 캡처는 [탐지한 표 후보](../.artifacts/midterm-corpus-table-candidates.png)에 있다. 이 PC에는 동결 가중치와 Upstage 설정이 없고 실DB 접근이 금지되어 있다. 실모델·Solar·PostgreSQL 승인·예측·계획·What-if와 해당 단계 캡처는 미확보다.
+
+### 실행 전 확인
+
+1. 승인된 개발 PC에 **이번 워킹트리의 검토된 변경**을 먼저 전달한다. 원격 `fac750a` 단독에는 UI의 Solar 동의, 원본 범위 등록 및 이번 표 후보 선택 연결이 포함되지 않는다.
+2. 원격 Git 원본과 이미 보관한 프로젝트 보조 자료를 확인한다. 실제 자료 경로가 다르면 `--support-dir`만 바꾼다. `--sha256`에는 외부 검토를 할 합성 원본 이름만 지정한다. 다음 명령은 파일을 만들거나 수정하지 않는다.
+
+   ```bat
+   .\.venv\Scripts\python.exe -X utf8 scripts\verify_midterm_corpus.py --support-dir .artifacts\ingestion-e2e-dataset --sha256 BOM_v2.xlsx
+   ```
+
+3. `.artifacts/mapping-mvp-20261129/models/`에 검증된 `robust.pt`와 `exact-relations.joblib`을 복원한다. [인계 경로와 고정 SHA-256](MAPPING_MVP_INTEGRATION_20261129.md#새-pc에서-모델-복원)을 대조하고 저장소 루트 CMD에서 로드한다.
+
+   ```bat
+   set "PYTHONPATH=%CD%\backend;%CD%"
+   .\.venv\Scripts\python.exe -c "from pathlib import Path; from app.ingest.mapping_fusion_models import FrozenModels; FrozenModels(Path('.artifacts/mapping-mvp-20261129/models')); print('Both frozen models loaded')"
+   ```
+
+4. [개발 절차](DEVELOPMENT_WORKFLOW.md)에 따라 승인된 **격리 PostgreSQL**의 실제 호스트·포트·DB명·전용 사용자·기존 업무 행을 확인한다. 새 전용 DB에서만 승인을 받은 뒤 Alembic `0010`까지 준비한다. 사용 중인 DB를 초기화하지 않는다. `PERSISTENCE=postgres`와 해당 격리 `DATABASE_URL`을 사용해 [RUN_GUIDE](../RUN_GUIDE.md)의 일반 개발 명령으로 서비스를 시작한다. `/health` HTTP 200과 `/datasets/CHUNGPAMO-2027`의 `ACTIVE`를 확인한다. 기존 `run_midterm_demo.py`는 시연용 파일을 생성하므로 이번 원본 경로에서는 사용하지 않는다.
+5. 서버 `.env`에 데이터셋과 모델 설정을 지정한다. Solar가 필요하면 UI 동의와 함께 지원되는 BOM·재고 원본의 SHA-256만 `AI_EXTERNAL_SYNTHETIC_SOURCES`의 `CHUNGPAMO-2027` 목록에 등록한다. [RUN_GUIDE](../RUN_GUIDE.md)에 있는 외부 검토 플래그, 승인된 누적 USD 한도, 로컬 비용 원장 절대 경로, 서버 전용 Upstage 키를 구성한다. 전송 범위는 컬럼 헤더와 집계 형식·관계다. 파일 원본·셀 값·기업 데이터를 외부로 보내지 않는다.
+
+### 실제 화면에서 확인할 순서
+
+1. **자료 넣기**에서 데이터셋을 확인하고 `f874ddeb`의 원본을 업무별로 올린다. 문서 종류와 등록 타입을 구분한다. 시트를 고르고 **탐지한 표 후보**를 누른 뒤 좌표를 검토하고 **이 범위 적용**을 누른다. 누락된 필드의 근거를 확인한 경우에만 매핑이나 등록 입력을 고친다. `BOM_v2.xlsx`는 적용일·BOM 식별자 등의 출처 확인이 필요하다. 기존 재고수불부는 기준일 및 재고 단위, 수주 원장은 정상·취소·반품·단위·거래행 식별 근거를 먼저 확인한다.
+2. 일반 추천에서 로컬 동결 모델의 `EVIDENCE_FUSION_V1` 결과를 확인한다. 허용한 합성 XLSX에는 **동의하고 합성 파일 AI 검토**를 실행한다. 화면의 모델 목록과 후보 근거를 비용 원장의 검토 요청·사용량과 대조한다. 호출이 생략되거나 실패했다면 실 Solar 반영으로 집계하지 않는다.
+3. **변환·검증 미리보기**와 수동 수정을 확인한 뒤 **선택 범위 등록**을 실행한다. 기존 `01_products.csv`, `02_materials.csv`, `06_capacity_resources.csv`~`09_routing_steps.csv`는 프로젝트의 승인 마스터·제약조건을 보완할 때 쓴다. HOLD는 승인하지 않는다. 준비 상태에서만 개별 승인하고, 원본 SHA·범위·배치 ID와 승인 행을 확인한다. 원본에서 등록 가능한 행이 없으면 해당 단계 미완료로 기록한다.
+4. 승인 입력으로 **수요 예측 → 이 예측으로 계획 세우기 → 생산계획 비교 → What-if**를 실행한다. 예측 ID, 참조 배치 ID·SHA, 계획 ID와 What-if 전후 값을 기록하고 각 단계 화면을 캡처한다. 기존 표준 자료로만 계산한 이전 시연을 이번 원본 등록 성공과 합쳐 집계하지 않는다.
+
+## 제출 준비 · 보조 Windows PC의 기존 inbox 경로
+
+2026-11-29 KST, 기준 `fac750a`. 12월 4일 18시 제출을 위해 모델 연구를 멈추고 기존 원본에서 UI 흐름을 점검했다. 아래는 이 PC에서 새로 확인한 범위다. 그 아래의 실DB·Edge 성과는 이전 개발 PC 기록이다.
+
+| 단계 | 기존 원본 | 보조 PC 검증 |
+| --- | --- | --- |
+| 파일 분류 및 적용 | 이훤 inbox `BOM_v2.xlsx`, `download (25).xlsx`, `data.xlsx` | 등록 양식 분류가 HOLD여도 문서 종류를 표시하고, 사용자가 등록 유형을 지정할 수 있다. 분류 중 수동 선택은 응답이 덮어쓰지 않도록 잠근다. |
+| 표 검토·매핑 | `BOM_v2.xlsx`, Report 헤더 4행, 데이터 5~9행, A~H | 표 범위 선택, 후보 조회, `component_id` 수동 선택, 변환·검증 미리보기. BOM 필수 정보 부족으로 HOLD. |
+| 외부 AI | 같은 BOM 범위 | 동의 버튼이 일반 추천 API에 실행 의사를 보낸다. 이 PC에서는 가중치와 `.env`·Upstage 키가 없어 로컬 후보 유지 화면을 검증했다. 실모델·Solar 호출과 비용은 각 0이다. |
+| 재고·판매 변환 | `download (25).xlsx`, `data.xlsx` | 재고 기준일 및 판매 단위·상태·행 식별 정보가 없는 원본은 보류한다. 사용자에게 누락 항목을 표시하고 임의 보정은 하지 않는다. |
+| 기존 데이터 재사용 | 기존 프로젝트 `판매현황_2026.csv` 및 CHUNGPAMO-2027 14파일 | 기존 파일의 SHA-256 14개 모두 일치. 브라우저에서 기존 판매 원장 18,346행을 월별 수요 108행으로 변환 미리보기했다. 변환 오류와 저장은 각 0건이다. |
+| 등록·승인 | 같은 원본·선택 좌표 | 브라우저의 일반 등록 요청은 보조 PC의 비영구 모드에서 명시적으로 차단됐다. 메모리 계약 검사에서는 원본 SHA·데이터 5행을 보존하고, 재검증 후에도 필수 역할 HOLD와 승인 차단을 확인했다. |
+| 예측·계획 비교·What-if | 승인된 원본과 기준 자료 필요 | 이번 변경으로 실DB 연결 이후를 재실행하지 못했다. 아래 기존 개발 PC의 기록은 이전 원본·코드 기준이다. |
+
+선택 범위는 원본 SHA로 검증해 등록 요청에 포함하고, 승인 시 저장된 원본과 좌표를 다시 읽어 검증 결과 지문을 확인한다. 선택 범위 등록은 개별 승인으로 검토한다. 마이그레이션 없이 기존 배치 검증 JSON에 좌표를 보존했다. 가중치 복원과 정상 기동 명령은 [RUN_GUIDE](../RUN_GUIDE.md)에 있다. 로컬 실행 시 백엔드 OpenAPI와 Vite 페이지가 각각 HTTP 200을 반환했다.
+
+이번 검증은 실제 Chromium 3개 시나리오와 비DB API·계약 테스트 39개를 통과했다. TypeScript·Vite 검사도 통과했다. 캡처는 Git 제외 `.artifacts/`의 `midterm-inbox-01-classified.png`, `midterm-inbox-02-range.png`, `midterm-inbox-03-review.png`, `midterm-inbox-04-db-disabled.png`, `midterm-inbox-05-stock-hold.png`, `midterm-inbox-06-sales-hold.png`, `midterm-inbox-07-sales-preview.png`에 있다. 이 PC에서는 기존 DB와 격리 DB에 모두 연결하지 않았다.
+
 공식 합성 데이터로 자료 등록·승인부터 예측, 계획 세 안, 조건 변경, 저장 및 기록 조회까지 실제 Edge에서 검증했다. 11월 30일 팀 리허설용 실행기를 추가했다. 시작 Git은 `5d47dd9568682f98de79cc69be54c573f2a43b45`이고 원격 `main`과 일치했다. `origin/dev`에는 `main`에 없는 추가 커밋이 없었다.
 
 ## 팀원 실행

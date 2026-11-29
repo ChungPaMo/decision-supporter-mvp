@@ -640,6 +640,53 @@
           "title": "ColumnSuggestion",
           "type": "object"
         },
+        "MappingAIReviewStatus": {
+          "additionalProperties": false,
+          "properties": {
+            "changed_columns": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Changed Columns",
+              "type": "integer"
+            },
+            "issue": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Issue"
+            },
+            "models": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Models",
+              "type": "array"
+            },
+            "status": {
+              "enum": [
+                "DISABLED",
+                "BLOCKED",
+                "NOT_NEEDED",
+                "REVIEW",
+                "HOLD",
+                "UNAVAILABLE"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "title": "MappingAIReviewStatus",
+          "type": "object"
+        },
         "MappingCandidate": {
           "additionalProperties": false,
           "properties": {
@@ -676,6 +723,17 @@
         "MappingReply": {
           "additionalProperties": false,
           "properties": {
+            "ai_review": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MappingAIReviewStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
             "approval_required": {
               "const": true,
               "default": true,

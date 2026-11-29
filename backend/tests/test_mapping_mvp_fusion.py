@@ -194,7 +194,8 @@ def test_solar_failure_preserves_local_candidates_without_retry(setup, failure, 
         assert b'CHUNGPAMO-2027' not in sent[0].content
 
 
-def test_distinct_review_evidence_is_fused_and_remains_manual(setup):
+@pytest.mark.parametrize('endpoint', ['ai-mapping-review', 'mapping-suggestions', 'classified-mapping'])
+def test_distinct_review_evidence_is_fused_and_remains_manual(setup, endpoint):
     client, settings = setup
     raw, selection = inventory_workbook('Bucket 19')
     budget, sent = Budget(), []
@@ -216,11 +217,86 @@ def test_distinct_review_evidence_is_fused_and_remains_manual(setup):
         return httpx.Response(200, json=body | {'model': payload['model']})
 
     solar_setup(settings, selection, provider, budget)
-    result = upload(client, raw, selection, endpoint='ai-mapping-review', external_review='true').json()
-    assert result['status'] == 'REVIEW', result
+    result = upload(client, raw, selection, endpoint=endpoint, external_review='true').json()
     assert len(sent) == len(budget.outcomes) == 3
     assert [x['model'] for x in sent] == [fusion.SOLAR_PREVIEW, fusion.MINI_MODEL, fusion.PRO_MODEL]
+    if endpoint != 'ai-mapping-review':
+        mapping = result['mapping'] if endpoint == 'classified-mapping' else result
+        assert mapping['ai_review']['status'] == 'REVIEW'
+        assert mapping['ai_review']['changed_columns'] == 1
+        selected, = candidate(mapping, 'on_hand_qty')
+        assert 'SOLAR_ROLE_SUPPORT:pro' in selected['evidence']
+        assert selected['requires_review'] and 'on_hand_qty' not in mapping['sheets'][0]['existing_mapping']
+        assert not mapping['persisted'] and not mapping['auto_approve']
+        return
+    assert result['status'] == 'REVIEW', result
     chosen, = result['columns']
     assert (chosen['col'], chosen['target_field'], chosen['source']) == (4, 'on_hand_qty', 'AI_SOLAR')
     assert chosen['requires_user_confirmation'] and not result['persisted'] and not result['auto_approve']
     assert 'on_hand_qty' not in result['baseline']['sheets'][0]['existing_mapping']
+
+
+def test_regular_mapping_rolls_back_external_result_on_failure_and_keeps_consent_scoped(setup):
+    client, settings = setup
+    raw, selection = inventory_workbook('Bucket 19')
+    budget, sent = Budget(), []
+
+    def timeout(request):
+        sent.append(request)
+        raise httpx.ReadTimeout('test timeout')
+
+    solar_setup(settings, selection, timeout, budget)
+    local = upload(client, raw, selection).json()
+    assert 'ai_review' not in local and not sent
+    settings.ai_external_synthetic_sources = {'TISSUE-LEGACY': frozenset({selection['source_sha256']})}
+    blocked = upload(client, raw, selection, external_review='true').json()
+    assert blocked.pop('ai_review')['issue'] == 'SOURCE_NOT_APPROVED'
+    assert blocked == local and not sent
+    settings.ai_external_synthetic_sources = {DATASET: frozenset({selection['source_sha256']})}
+    fallback = upload(client, raw, selection, external_review='true').json()
+    assert fallback.pop('ai_review')['issue'] == 'UPSTAGE_TIMEOUT'
+    assert fallback == local and len(sent) == len(budget.reservations) == 1
+
+
+def test_conflicting_live_views_request_inverse_specialist_and_candidate_verdicts(setup):
+    client, settings = setup
+    raw, selection = inventory_workbook('Bucket 19')
+    budget, views = Budget(), []
+    tokens = {field: f'concept_{i:02d}' for i, field in enumerate(ENTITY_FIELDS['inventory'], 1)}
+
+    def provider(request):
+        payload = json.loads(request.content)
+        preview = request.url.path.endswith('/responses')
+        data = json.loads(payload['input'] if preview else payload['messages'][1]['content'])
+        schema = payload['text']['format']['schema'] if preview else payload['response_format']['json_schema']['schema']
+        style = data['review_view']
+        views.append(style)
+        choices = schema['properties']
+        answers = {}
+        for key, spec in choices.items():
+            if style == 'inverse':
+                answer = 'MISSING'
+            elif style == 'candidate':
+                answer = 'DERIVED'
+            elif key == '4' and payload['model'] != fusion.MINI_MODEL:
+                role = 'on_hand_qty' if preview else 'available_qty'
+                answer = tokens[role] if tokens[role] in spec['enum'] else 'HOLD'
+            else:
+                answer = 'NEEDS_TRANSFORM' if key == '4' else 'HOLD'
+            answers[key] = answer
+        content = json.dumps(answers)
+        body = ({'status': 'completed', 'output': [{'type': 'message', 'content': [
+            {'type': 'output_text', 'text': content}]}]} if preview else
+            {'choices': [{'finish_reason': 'stop', 'message': {'content': content}}]})
+        assert b'RM-CHECK-' not in request.content
+        return httpx.Response(200, json=body | {'model': payload['model']})
+
+    solar_setup(settings, selection, provider, budget)
+    response = upload(client, raw, selection, external_review='true')
+    assert response.status_code == 200
+    result = response.json()
+    assert views == ['direct', 'direct', 'direct', 'inverse', 'inverse', 'specialist', 'specialist', 'candidate']
+    assert len(budget.outcomes) == len(views)
+    assert result['ai_review']['status'] == 'HOLD'
+    assert 'AI_TRANSFORM_REQUIRED' in result['sheets'][0]['suggestions'][3]['unresolved_reasons']
+    assert not candidate(result, 'on_hand_qty') and not candidate(result, 'available_qty')

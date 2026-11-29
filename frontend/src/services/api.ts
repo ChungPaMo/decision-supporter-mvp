@@ -35,7 +35,7 @@ class ApiClient {
   }
 
   // XLSX 시트 목록과 셀 미리보기 창. sheet 를 생략하면 목록만 받는다.
-  async xlsxLayout(file: File, view?: { sheet: string; row_start: number; row_limit: number; col_start: number; col_limit: number }): Promise<XlsxLayoutReply> {
+  async xlsxLayout(file: File, view?: { sheet: string; row_start: number; row_limit: number; col_start: number; col_limit: number; detect_tables?: boolean }): Promise<XlsxLayoutReply> {
     const form = new FormData();
     form.append('file', file);
     const query = view ? `?${new URLSearchParams(Object.entries(view).map(([key, value]) => [key, String(value)]))}` : '';
@@ -48,18 +48,20 @@ class ApiClient {
     return this.request('POST', '/ingest/profile', { formData: form });
   }
 
-  async classifiedMapping(file: File, entity: Entity | null, overrides: Record<string, string>, useApprovedMaster: boolean, selection?: XlsxTableSelection | null): Promise<ClassifiedMappingReply> {
+  async classifiedMapping(file: File, entity: Entity | null, overrides: Record<string, string>, useApprovedMaster: boolean, selection?: XlsxTableSelection | null, externalReview = false): Promise<ClassifiedMappingReply> {
     const form = this.assistForm(file, useApprovedMaster, selection);
     if (entity) form.append('entity', entity);
     form.append('column_overrides', JSON.stringify(overrides));
     form.append('sample_row_limit', '0');
+    if (externalReview) form.append('external_review', 'true');
     return this.request('POST', '/ingest/classified-mapping', { formData: form });
   }
 
-  async mappingSuggestions(file: File, entity: Entity, overrides: Record<string, string>, useApprovedMaster: boolean, selection?: XlsxTableSelection | null): Promise<MappingReply> {
+  async mappingSuggestions(file: File, entity: Entity, overrides: Record<string, string>, useApprovedMaster: boolean, selection?: XlsxTableSelection | null, externalReview = false): Promise<MappingReply> {
     const form = this.assistForm(file, useApprovedMaster, selection);
     form.append('entity', entity);
     form.append('column_overrides', JSON.stringify(overrides));
+    if (externalReview) form.append('external_review', 'true');
     return this.request('POST', '/ingest/mapping-suggestions', { formData: form });
   }
 
@@ -236,10 +238,12 @@ class ApiClient {
   }
 
   // 저장 없는 검증. /batches 가 501 인 동안 실제 서버에 붙는 유일한 업로드 경로
-  async previewBatch(file: File, entity: Entity): Promise<ValidationResult> {
+  async previewBatch(file: File, entity: Entity, selection?: XlsxTableSelection | null, overrides?: Record<string, string>): Promise<ValidationResult> {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('entity', entity);
+    if (selection) formData.append('table_selection', JSON.stringify(selection));
+    if (overrides) formData.append('column_overrides', JSON.stringify(overrides));
     return this.request('POST', '/ingest/preview', { formData });
   }
 
@@ -251,6 +255,7 @@ class ApiClient {
       default_unit?: string;
       column_overrides?: Record<string, string>;
       sheet?: string;
+      table_selection?: XlsxTableSelection;
       source_type?: string;
       source_note?: string;
       created_by?: string;
@@ -262,6 +267,7 @@ class ApiClient {
     if (options?.default_unit) formData.append('default_unit', options.default_unit);
     if (options?.column_overrides) formData.append('column_overrides', JSON.stringify(options.column_overrides));
     if (options?.sheet) formData.append('sheet', options.sheet);
+    if (options?.table_selection) formData.append('table_selection', JSON.stringify(options.table_selection));
     if (options?.source_type) formData.append('source_type', options.source_type);
     if (options?.source_note) formData.append('source_note', options.source_note);
     if (options?.created_by) formData.append('created_by', options.created_by);

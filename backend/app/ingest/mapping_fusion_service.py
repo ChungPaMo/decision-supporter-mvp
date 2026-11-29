@@ -9,8 +9,8 @@ from app.ingest.parsing import Cell
 from app.ingest.profiling import profile
 from app.integrations.upstage import ProviderError, check_permission
 from contracts.interfaces.ai_ingestion import AIColumnReview, AIMappingReply
-from contracts.interfaces.ingestion import MappingCandidate
-from contracts.mapping_review import SOLAR_PREVIEW, decode_mapping
+from contracts.interfaces.ingestion import MappingAIReviewStatus, MappingCandidate
+from contracts.mapping_review import SOLAR_PREVIEW
 
 
 LOG = logging.getLogger(__name__)
@@ -102,20 +102,37 @@ def local_evidence(settings, parsed, baseline, stats=None):
         MODEL_SLOT.release()
 
 
-def as_suggestions(baseline, picks, observed):
+def as_suggestions(baseline, picks, observed, *, claims=None, verdicts=None):
     local = baseline.sheets[0]
     reserved = set(local.existing_mapping)
     columns = set(local.existing_mapping.values())
     updated = []
-    for column, field, evidence in zip(local.suggestions, picks, observed, strict=True):
-        if (field not in evidence['roles'] or evidence['nonmap'] or evidence['transform']
-                or field in reserved or column.col in columns
-                or 'SOURCE_ROLE_CONTRADICTION_REQUIRES_REVIEW' in column.unresolved_reasons):
+    for i, (column, field, evidence) in enumerate(zip(local.suggestions, picks, observed, strict=True)):
+        if column.col in columns or 'SOURCE_ROLE_CONTRADICTION_REQUIRES_REVIEW' in column.unresolved_reasons:
             updated.append(column)
             continue
-        suggestion = MappingCandidate(target_field=field, method=METHOD, evidence=[
-            'FROZEN_MODEL_AND_TABLE_EVIDENCE', 'LOCAL_REGISTRATION_GUARDS_PASSED', 'USER_CONFIRMATION_REQUIRED',
-        ])
+        reasons = list(column.unresolved_reasons)
+        families = claims[i] if claims is not None else {}
+        # Review alternatives stay separate from the final recommendation.
+        if (field not in evidence['roles'] or evidence['nonmap'] or evidence['transform']
+                or field in reserved):
+            if claims is not None:
+                votes = Counter(observation for seen in families.values() for observation in seen)
+                derived = verdicts and any(index == i and result == 'DERIVED' for (index, _), result in verdicts.items())
+                reason = ('AI_TRANSFORM_REQUIRED' if evidence['transform'] or derived or votes['NEEDS_TRANSFORM'] >= 2 else
+                          'AI_NON_MAPPING' if evidence['nonmap'] or votes['NON_MAPPING'] >= 2 else 'AI_REVIEW_HOLD')
+                reasons.append(reason)
+            updated.append(column.model_copy(update={'unresolved_reasons': reasons}))
+            continue
+        signals = ['FROZEN_MODEL_AND_TABLE_EVIDENCE', 'LOCAL_REGISTRATION_GUARDS_PASSED', 'USER_CONFIRMATION_REQUIRED']
+        for family, observations in sorted(families.items()):
+            if field in observations:
+                signals.append(f'SOLAR_ROLE_SUPPORT:{family}')
+            if observations - {field}:
+                signals.append(f'SOLAR_COMPETING_EVIDENCE:{family}')
+        if verdicts and verdicts.get((i, field)) == 'DIRECT':
+            signals.append('SOLAR_CANDIDATE_VERIFIED:pro')
+        suggestion = MappingCandidate(target_field=field, method=METHOD, evidence=signals)
         updated.append(column.model_copy(update={'suggestions': [
             suggestion, *(c for c in column.suggestions if c.target_field != field),
         ][:3]}))
@@ -127,67 +144,87 @@ def recommend_fusion(settings, parsed, baseline, stats):
     return as_suggestions(baseline, local.free, local.observed) if local else baseline
 
 
-def solar_view(settings, provider, source, requested, parsed, baseline, local, active):
-    from app.ingest.ai_mapping import build_request, fingerprint
-    from contracts.mapping_review import mapping_schema
-
-    columns = [{'id': str(h.col), 'header': h.display[:200], 'types': p.type_candidates,
-                'missing_ratio': p.empty_ratio, 'format_match_rates': p.format_match_rates}
-               for h, p in zip(parsed.sheets[0].header, local.profiles, strict=True)]
-    locked = {str(baseline.sheets[0].suggestions[i].col): field
-              for i, field in enumerate(local.exact) if field}
-    selected = {columns[i]['id']: i for i in active}
-    # Only headers, bounded aggregate types/formats and same-table candidate roles leave the process.
-    config = settings.model_copy(update={'ai_mapping_strategy': 'concept'})
-    request = build_request(config, baseline.entity, columns, list(selected), locked, {})
-    allowed = {key: set(local.observed[i]['roles']) - set(locked.values()) for key, i in selected.items()}
-    schema = mapping_schema(allowed, request.vocabulary, keyed=True)
-    response = provider.chat(source, requested=requested, system=request.system, data=request.data,
-                             schema=schema, max_tokens=128 + 40 * len(selected))
-    run = response.run.model_copy(update={'prompt_version': settings.ai_mapping_prompt_version,
-        'knowledge_version': settings.ai_mapping_knowledge_version,
-        'prompt_sha256': fingerprint({'system': request.system, 'output': 'keyed-column-enum-v1'}),
-        'knowledge_sha256': request.knowledge_sha256})
-    decoded = decode_mapping(response.body, response.endpoint, allowed, request.vocabulary, keyed=True)
-    if decoded.fatal or decoded.issues:
-        raise ProviderError('UPSTAGE_RESPONSE_FORMAT', request_id=run.request_id)
-    claims = {}
-    for key, potential in decoded.values.items():
-        concept = decoded.concepts[key]
-        if potential or concept in {'NON_MAPPING', 'NEEDS_TRANSFORM'}:
-            claims[selected[key]] = potential or concept
-    return claims, run
-
-
 def external_decisions(settings, provider, source, requested, parsed, baseline, local, active):
-    from app.ingest.mapping_fusion import assign, choose, decide, relation_recovery, unresolved
+    from app.ingest.mapping_fusion import (OTHER, apply_typed, assign, choose, decide, relation_recovery, review,
+                                           unresolved, view_support)
+    from app.ingest.mapping_fusion_solar import solar_view, table_context
 
-    views, staged = [], []
-    run = None
-    for family, model in (('preview', SOLAR_PREVIEW), ('mini', MINI_MODEL), ('pro', PRO_MODEL)):
+    models = {'preview': SOLAR_PREVIEW, 'mini': MINI_MODEL, 'pro': PRO_MODEL}
+    context = table_context(parsed, baseline, local)
+    views, staged, runs = [], [], []
+    verdicts = {}
+    observed = local.observed
+    rows = [col['row'] for col in observed]
+
+    def call(family, targets, *, style='direct', pairs=None):
+        model = models[family]
         config = settings.model_copy(update={'ai_mapping_model': model})
-        try:
-            view, run = solar_view(config, provider.with_settings(config), source, requested, parsed, baseline, local, active)
-        except ProviderError as exc:
-            return None, run, exc
-        views.append((family, view))
-        if family != 'mini':
-            staged.append(view)
-        reference = decide(local.rows, local.local, local.exact, local.neural, local.verifier, views, active)[0]
-        challenger = assign(local.observed, staged, mode='listwise', local_floor=.96, provider_floor=.42)[0]
-        if not (unresolved(local.rows, reference, active, views)
-                or unresolved(local.rows, challenger, active, views)):
-            break
-    reference = relation_recovery(local.rows, reference, local.neural, local.verifier,
-                                  [[v.get(i) for i in range(len(local.rows))] for _, v in views])
-    claims = [{} for _ in local.rows]
+        view, run = solar_view(config, provider.with_settings(config), source, requested, baseline, local,
+                               context, targets, style=style, pairs=pairs)
+        if run:
+            runs.append(run)
+        if style != 'candidate':
+            views.append((family, view))
+        return view
+
+    def reference_picks():
+        return decide(rows, local.local, local.exact, local.neural, local.verifier, views, active)[0]
+
+    def challenger_picks():
+        return assign(observed, staged, mode='listwise', local_floor=.96, provider_floor=.42)
+
+    def disputed(reference):
+        return [i for i in active if unresolved(rows, reference, [i], views)]
+
+    try:
+        preview = call('preview', active)
+        staged.append(preview)
+        reference = reference_picks()
+        challenger, _, offers = challenger_picks()
+        staged_disputes = set(active) & set(review(observed, challenger, offers, preview))
+        if disputed(reference):
+            call('mini', active)
+            reference = reference_picks()
+        if disputed(reference) or staged_disputes:
+            staged.append(call('pro', active))
+            reference = reference_picks()
+            challenger = challenger_picks()[0]
+        targets = [i for i in disputed(reference)
+                   if set(observed[i]['roles']) & view_support(views, i)[0].keys()
+                   or any(observed[i]['stat'][role] >= .42 for role in observed[i]['roles'])]
+        if targets:
+            for style in ('inverse', 'specialist'):
+                for family in ('preview', 'pro'):
+                    call(family, targets, style=style)
+            reference = reference_picks()
+        pairs = {}
+        for i in active:
+            old = reference[i]
+            families, _, _ = view_support(views, i)
+            roles = [role for role in observed[i]['roles'] if role in families or role == old
+                     or local.neural[i].get(role, 0.) >= .50]
+            # The model must see a competing hypothesis or a supported, unfilled role.
+            if (old and len(roles) < 2 and not (set(families) & OTHER)) or not roles:
+                continue
+            for role in roles:
+                pairs[f'{context[0][i]}:{role}'] = (i, role)
+        if pairs:
+            verdicts = call('pro', active, style='candidate', pairs=pairs)
+            reference = apply_typed(rows, reference, local.exact, local.neural, local.verifier, views, active, verdicts)
+    except ProviderError as exc:
+        return None, runs, exc, None, None
+
+    claims = [{} for _ in rows]
     for family, view in views:
         for i, field in view.items():
             claims[i].setdefault(family, set()).add(field)
-    return choose(local.observed, reference, challenger, claims)[0], run, None
+    independent = [[next(iter(roles)) if len(roles := column.get(family, ())) == 1 else None
+                    for column in claims] for family in models]
+    reference = relation_recovery(rows, reference, local.neural, local.verifier, independent)
+    return choose(observed, reference, challenger, claims)[0], runs, None, claims, verdicts
 
 
-def review_fusion(settings, provider, source, requested, parsed, baseline):
+def review_fusion(settings, provider, source, requested, parsed, baseline, *, final_mapping=False):
     if not eligible(settings, parsed, baseline.dataset_id, baseline.entity):
         return None
     local = local_evidence(settings, parsed, baseline)
@@ -205,19 +242,29 @@ def review_fusion(settings, provider, source, requested, parsed, baseline):
     if len(local.rows) > settings.ai_mapping_max_columns:
         return reply.model_copy(update={'status': 'BLOCKED', 'issue': 'UPSTAGE_COLUMN_LIMIT'})
 
-    from app.ingest.mapping_fusion import assign, needs_review, review
+    from app.ingest.mapping_fusion import VULNERABLE, assign, needs_review, review, review_targets
 
     _, _, local_offers = assign(local.observed, [], mode='listwise', local_floor=.96, provider_floor=.42)
-    active = review(local.observed, local.free, local_offers)
-    if not active or not needs_review(local.observed, local.free):
+    primary = review_targets(local.rows, local.local, local.exact, local.neural, local.verifier)
+    staged = review(local.observed, local.free, local_offers)
+    targets = set(primary) | (set(staged) if needs_review(local.observed, local.free) else set())
+    for i, (col, role) in enumerate(zip(local.observed, local.free, strict=True)):
+        if role in VULNERABLE and any(field != role and word >= col['words'].get(role, 0.) + .44
+                                      for field, word in col['words'].items()):
+            targets.add(i)
+    active = [i for i in sorted(targets) if local.observed[i]['roles'] and not (
+        local.observed[i]['exact'] or local.observed[i]['transform'] or local.observed[i]['nonmap'])]
+    if not active:
         return reply.model_copy(update={'status': 'NOT_NEEDED', 'issue': None})
-    picks, run, failure = external_decisions(settings, provider, source, requested, parsed, baseline, local, active)
+    picks, runs, failure, claims, verdicts = external_decisions(settings, provider, source, requested, parsed, baseline, local, active)
+    run = runs[-1] if runs else None
     if failure:
+        LOG.warning('Mapping Solar review fell back to local (%s)', failure.code)
         return reply.model_copy(update={'status': 'UNAVAILABLE', 'issue': failure.code,
                                        'error_request_id': failure.request_id,
                                        'retry_after_seconds': failure.retry_after, 'run': run})
 
-    shadow = as_suggestions(baseline, picks, local.observed)
+    shadow = as_suggestions(baseline, picks, local.observed, claims=claims, verdicts=verdicts)
     free = enhanced.sheets[0].suggestions
     candidates = []
     for col, local_col, pick in zip(shadow.sheets[0].suggestions, free, picks, strict=True):
@@ -227,5 +274,15 @@ def review_fusion(settings, provider, source, requested, parsed, baseline):
             candidates.append(AIColumnReview(source_id=str(col.col), col=col.col, source_column=col.source_column,
                               target_field=pick, source='AI_SOLAR', validation='REVIEWABLE',
                               reason='FUSION_EXTERNAL_AND_LOCAL_CHECKS_PASSED'))
-    return reply.model_copy(update={'status': 'REVIEW' if candidates else 'HOLD', 'issue': None,
-                                   'sheet': parsed.sheets[0].name, 'columns': candidates, 'run': run})
+    def fused_role(column):
+        return next((suggestion.target_field for suggestion in column.suggestions if suggestion.method == METHOD), None)
+
+    final = shadow.sheets[0].suggestions
+    status = 'REVIEW' if any(fused_role(final[i]) for i in active) else 'HOLD'
+    if final_mapping:
+        audit = MappingAIReviewStatus(status=status, models=list(dict.fromkeys(run.model for run in runs)),
+                                     changed_columns=sum(fused_role(a) != fused_role(b)
+                                                         for a, b in zip(free, final, strict=True)))
+        reply.baseline = shadow.model_copy(update={'ai_review': audit})
+    return reply.model_copy(update={'status': status if final_mapping else 'REVIEW' if candidates else 'HOLD',
+                                   'issue': None, 'sheet': parsed.sheets[0].name, 'columns': candidates, 'run': run})

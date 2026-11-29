@@ -5,8 +5,10 @@
 
 import json
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from starlette.concurrency import run_in_threadpool
 
+from app.api.ingest_assistance import parse_table_selection
 from app.ingest.parsing import MAX_BYTES, FileError
 from app.ingest.pipeline import ENTITIES, PreviewOut, run_preview
 
@@ -18,11 +20,13 @@ MAX_RETURNED_RECORDS = 100
 
 @router.post("/preview", response_model=PreviewOut, summary="CSV/XLSX 파싱·매핑·검증 미리보기 (저장 없음)")
 async def preview(
+    request: Request,
     file: UploadFile = File(...),
     entity: str = Form("monthly_demand"),
     default_unit: str | None = Form(None, description="파일에 단위 열이 없을 때 적용할 단위"),
     column_overrides: str | None = Form(None, description='JSON. 예: {"demand_qty": "C"} — 매핑 보류를 풀 때 열 이름 또는 열 문자 지정'),
     sheet: str | None = Form(None, description="XLSX 에서 이 시트만 처리"),
+    table_selection: str | None = Form(None, description="JSON XlsxTableSelection for an explicit XLSX range"),
 ) -> PreviewOut:
     if entity not in ENTITIES or entity in ("capacity", "routing"):
         raise HTTPException(422, {"code": "UNSUPPORTED_ENTITY", "message": f"지원하는 entity: {list(ENTITIES)}"})
@@ -36,7 +40,11 @@ async def preview(
             raise HTTPException(422, {"code": "BAD_COLUMN_OVERRIDES", "message": "column_overrides 는 {필드: 열 이름} JSON 객체여야 합니다."})
     data = await file.read(MAX_BYTES + 1)       # 한도보다 1바이트만 더 읽어 초과를 판별
     try:
-        result = run_preview(file.filename or "", data, entity, default_unit, overrides, sheet)
+        selection = await parse_table_selection(request, table_selection)
+        if selection is not None and sheet is not None:
+            raise FileError('XLSX_RANGE_INVALID', '표 범위와 시트 필터를 동시에 지정할 수 없습니다.')
+        result = await run_in_threadpool(run_preview, file.filename or "", data, entity, default_unit, overrides,
+                                         sheet, table_selection=selection)
     except FileError as exc:
         raise HTTPException(exc.http_status, {"code": exc.code, "message": exc.message})
     for s in result.sheets:                       # 응답 크기 제한: 전체 검증은 끝났고 표시만 자른다

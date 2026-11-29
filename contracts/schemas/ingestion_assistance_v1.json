@@ -177,6 +177,53 @@
           "title": "ColumnSuggestion",
           "type": "object"
         },
+        "MappingAIReviewStatus": {
+          "additionalProperties": false,
+          "properties": {
+            "changed_columns": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Changed Columns",
+              "type": "integer"
+            },
+            "issue": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Issue"
+            },
+            "models": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Models",
+              "type": "array"
+            },
+            "status": {
+              "enum": [
+                "DISABLED",
+                "BLOCKED",
+                "NOT_NEEDED",
+                "REVIEW",
+                "HOLD",
+                "UNAVAILABLE"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "title": "MappingAIReviewStatus",
+          "type": "object"
+        },
         "MappingCandidate": {
           "additionalProperties": false,
           "properties": {
@@ -213,6 +260,17 @@
         "MappingReply": {
           "additionalProperties": false,
           "properties": {
+            "ai_review": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MappingAIReviewStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
             "approval_required": {
               "const": true,
               "default": true,
@@ -594,6 +652,53 @@
           "title": "ColumnSuggestion",
           "type": "object"
         },
+        "MappingAIReviewStatus": {
+          "additionalProperties": false,
+          "properties": {
+            "changed_columns": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Changed Columns",
+              "type": "integer"
+            },
+            "issue": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Issue"
+            },
+            "models": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Models",
+              "type": "array"
+            },
+            "status": {
+              "enum": [
+                "DISABLED",
+                "BLOCKED",
+                "NOT_NEEDED",
+                "REVIEW",
+                "HOLD",
+                "UNAVAILABLE"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "title": "MappingAIReviewStatus",
+          "type": "object"
+        },
         "MappingCandidate": {
           "additionalProperties": false,
           "properties": {
@@ -735,6 +840,17 @@
       },
       "additionalProperties": false,
       "properties": {
+        "ai_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MappingAIReviewStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "approval_required": {
           "const": true,
           "default": true,
@@ -3075,6 +3191,63 @@
           ],
           "title": "XlsxSheetLayout",
           "type": "object"
+        },
+        "XlsxTableSelection": {
+          "additionalProperties": false,
+          "properties": {
+            "data_end_row": {
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Data End Row",
+              "type": "integer"
+            },
+            "data_start_row": {
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Data Start Row",
+              "type": "integer"
+            },
+            "first_col": {
+              "maximum": 64,
+              "minimum": 1,
+              "title": "First Col",
+              "type": "integer"
+            },
+            "header_row": {
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Header Row",
+              "type": "integer"
+            },
+            "last_col": {
+              "maximum": 64,
+              "minimum": 1,
+              "title": "Last Col",
+              "type": "integer"
+            },
+            "sheet": {
+              "maxLength": 31,
+              "minLength": 1,
+              "title": "Sheet",
+              "type": "string"
+            },
+            "source_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Source Sha256",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_sha256",
+            "sheet",
+            "header_row",
+            "data_start_row",
+            "data_end_row",
+            "first_col",
+            "last_col"
+          ],
+          "title": "XlsxTableSelection",
+          "type": "object"
         }
       },
       "additionalProperties": false,
@@ -3101,6 +3274,22 @@
           "pattern": "^[0-9a-f]{64}$",
           "title": "Source Sha256",
           "type": "string"
+        },
+        "table_candidates": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/XlsxTableSelection"
+              },
+              "maxItems": 25,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Table Candidates"
         },
         "window": {
           "anyOf": [

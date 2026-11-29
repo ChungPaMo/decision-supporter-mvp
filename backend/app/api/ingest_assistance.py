@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.datasets import dataset_context
 from app.api.batches import get_service
+from app.api.upstage_dependency import Provider, require_unambiguous_opt_in
 from app.config import Settings, get_settings
 from app.ingest.parsing import MAX_BYTES, FileError
 from app.ingest.profiling import ScopedMaster, parse_analysis_file, profile
@@ -14,8 +15,10 @@ from app.ingest.recommendation import recommend
 from app.ingest.transformation import MAX_FILES, MAX_TOTAL_BYTES, transform
 from app.ingest.validation import MasterData
 from app.ingest.xlsx_layout import inspect_xlsx
+from app.integrations.upstage import ApprovedSource
 from app.errors import ERROR_RESPONSES
-from contracts.interfaces.ingestion import ClassifiedMappingReply, Entity, MappingReply, ProfileReply, SalesTransformPolicy, TransformReply
+from contracts.interfaces.ingestion import (ClassifiedMappingReply, Entity, MappingAIReviewStatus, MappingReply,
+                                            ProfileReply, SalesTransformPolicy, TransformReply)
 from contracts.interfaces.xlsx import XlsxLayoutReply, XlsxTableSelection, XlsxTableSelections
 
 router = APIRouter(prefix='/ingest', tags=['ingest-assistance'], responses=ERROR_RESPONSES)
@@ -34,6 +37,25 @@ def load_master(dataset_id: str = Depends(dataset_context), use_approved_master:
 Master = Annotated[ScopedMaster | None, Depends(load_master)]
 Dataset = Annotated[str, Depends(dataset_context)]
 Config = Annotated[Settings, Depends(get_settings)]
+
+
+def recommend_for_request(settings, provider, parsed, entity, dataset_id, master, overrides, external_review):
+    if not external_review:
+        return recommend(parsed, entity, dataset_id, master, overrides, settings=settings)
+
+    from app.ingest.mapping_fusion_service import review_fusion
+
+    baseline = recommend(parsed, entity, dataset_id, master, overrides)
+    source = ApprovedSource(dataset_id, parsed.sha256)
+    review = review_fusion(settings, provider, source, True, parsed, baseline, final_mapping=True)
+    if review is None:
+        status = MappingAIReviewStatus(status='BLOCKED', issue='FUSION_SCOPE_UNAVAILABLE')
+        return baseline.model_copy(update={'ai_review': status})
+    if review.baseline.ai_review is not None:
+        return review.baseline
+    status = MappingAIReviewStatus(status=review.status, issue=review.issue,
+                                   models=[review.run.model] if review.run else [])
+    return review.baseline.model_copy(update={'ai_review': status})
 
 
 def file_error(exc):
@@ -102,9 +124,11 @@ async def parse_transform_selections(request: Request, file_count: int, table_se
 @router.post('/xlsx-layout', response_model=XlsxLayoutReply, summary='List worksheets and inspect a bounded source cell window')
 async def xlsx_layout(file: UploadFile = File(...), sheet: str | None = Query(None, min_length=1, max_length=31),
                       row_start: int = Query(1, ge=1, le=100_000), row_limit: int = Query(20, ge=1, le=50),
-                      col_start: int = Query(1, ge=1, le=64), col_limit: int = Query(16, ge=1, le=32)):
+                      col_start: int = Query(1, ge=1, le=64), col_limit: int = Query(16, ge=1, le=32),
+                      detect_tables: bool = Query(False, description='Suggest bounded table ranges in the selected worksheet')):
     try:
-        return inspect_xlsx(file.filename or '', await file.read(MAX_BYTES + 1), sheet, row_start, row_limit, col_start, col_limit)
+        return await run_in_threadpool(inspect_xlsx, file.filename or '', await file.read(MAX_BYTES + 1), sheet,
+                                       row_start, row_limit, col_start, col_limit, detect_tables=detect_tables)
     except FileError as exc:
         raise file_error(exc) from None
 
@@ -121,9 +145,11 @@ async def profile_file(request: Request, dataset_id: Dataset, master: Master, fi
 
 
 @router.post('/mapping-suggestions', response_model=MappingReply, summary='Reviewable top-3 mapping candidates; never auto-applied')
-async def mapping_suggestions(request: Request, dataset_id: Dataset, master: Master, settings: Config, file: UploadFile = File(...),
+async def mapping_suggestions(request: Request, dataset_id: Dataset, master: Master, settings: Config, provider: Provider,
+                              file: UploadFile = File(...), external_review: bool = Form(False),
                               entity: Entity = Form('monthly_demand'), column_overrides: str = Form('{}'),
                               table_selection: str | None = Form(None, description='JSON XlsxTableSelection for an explicit XLSX range')):
+    await require_unambiguous_opt_in(request)
     overrides = parse_json_object(column_overrides, 'BAD_COLUMN_OVERRIDES')
     if not all(isinstance(key, str) and isinstance(value, str) and len(value) <= 200 for key, value in overrides.items()):
         raise HTTPException(422, {'code': 'BAD_COLUMN_OVERRIDES', 'message': 'Mapping values must be bounded column names/letters.'})
@@ -131,7 +157,8 @@ async def mapping_suggestions(request: Request, dataset_id: Dataset, master: Mas
     try:
         selection = await parse_table_selection(request, table_selection)
         parsed = await run_in_threadpool(parse_analysis_file, file.filename or '', data, selection)
-        return await run_in_threadpool(recommend, parsed, entity, dataset_id, master, overrides, settings=settings)
+        return await run_in_threadpool(recommend_for_request, settings, provider, parsed, entity, dataset_id, master,
+                                       overrides, external_review)
     except FileError as exc:
         raise file_error(exc) from None
 
@@ -166,11 +193,13 @@ async def transform_preview(request: Request, dataset_id: Dataset, master: Maste
 
 @router.post('/classified-mapping', response_model=ClassifiedMappingReply,
              summary='Classify then suggest columns; HOLD requires explicit entity selection or sales transformation')
-async def classified_mapping(request: Request, dataset_id: Dataset, master: Master, settings: Config, file: UploadFile = File(...),
+async def classified_mapping(request: Request, dataset_id: Dataset, master: Master, settings: Config, provider: Provider,
+                             file: UploadFile = File(...), external_review: bool = Form(False),
                              entity: Entity | None = Form(None), column_overrides: str = Form('{}'),
                              sample_row_limit: int = Form(0, ge=0, le=20),
                              table_selection: str | None = Form(None, description='JSON XlsxTableSelection for an explicit XLSX range')):
     from app.integrations import modules
+    await require_unambiguous_opt_in(request)
     overrides = parse_json_object(column_overrides, 'BAD_COLUMN_OVERRIDES')
     if not all(isinstance(value, str) and len(value) <= 200 for value in overrides.values()):
         raise HTTPException(422, {'code': 'BAD_COLUMN_OVERRIDES', 'message': 'Bounded column references required.'})
@@ -185,8 +214,8 @@ async def classified_mapping(request: Request, dataset_id: Dataset, master: Mast
         selected = entity or (classification.recommended_entity if not classification.hold else None)
         if selected is None and overrides:
             raise HTTPException(422, {'code': 'BAD_COLUMN_OVERRIDES', 'message': 'Choose an entity before specifying columns.'})
-        mapping = await run_in_threadpool(recommend, parsed, selected, dataset_id, master, overrides,
-                                         settings=settings) if selected else None
+        mapping = await run_in_threadpool(recommend_for_request, settings, provider, parsed, selected, dataset_id,
+                                         master, overrides, external_review) if selected else None
         return ClassifiedMappingReply(dataset_id=dataset_id, source_sha256=parsed.sha256, classification=classification,
             selected_entity=selected, selection_method='USER_SELECTION' if entity else 'CLASSIFIER_RECOMMENDATION' if selected else 'REQUIRED',
             mapping=mapping, next_action='REVIEW_MAPPING' if selected else 'SELECT_ENTITY_OR_TRANSFORM')

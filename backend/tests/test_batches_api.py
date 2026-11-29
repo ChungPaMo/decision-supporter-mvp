@@ -2,6 +2,7 @@
 import json
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -36,6 +37,39 @@ def upload(client, data=GOOD, name="d.csv", **form):
 
 def err(r):
     return r.json()["detail"]["code"]
+
+
+def test_original_inbox_bom_range_is_preserved_and_missing_roles_stay_on_hold(client):
+    source = Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox/BOM_v2.xlsx'
+    data = source.read_bytes()
+    selection = {'source_sha256': sha256(data).hexdigest(), 'sheet': 'Report', 'header_row': 4,
+                 'data_start_row': 5, 'data_end_row': 9, 'first_col': 1, 'last_col': 8}
+    for invalid in (selection | {'source_sha256': '0' * 64}, selection | {'data_start_row': 4}):
+        response = upload(client, data, source.name, entity='bom', table_selection=json.dumps(invalid))
+        assert err(response) in {'XLSX_SOURCE_CHANGED', 'XLSX_RANGE_INVALID'}
+    assert client.get('/batches').json()['total'] == 0
+
+    response = upload(client, data, source.name, entity='bom', table_selection=json.dumps(selection))
+    assert response.status_code == 201, response.json()
+    batch = response.json()
+    assert batch['file']['sha256'] == selection['source_sha256']
+    assert batch['validation']['table_selection'] == selection
+    assert batch['validation']['sheets'][0]['data_rows'] == 5
+    assert batch['status'] == 'MAPPING_HOLD'
+    assert {h['field'] for h in batch['validation']['sheets'][0]['holds']} & {'bom_id', 'valid_from'}
+
+    batch_url = f"/batches/{batch['batch_id']}"
+    revised = client.post(batch_url + '/revalidate', json={
+        'expected_version': batch['version'], 'column_overrides': {'component_id': 'D'},
+    })
+    assert revised.status_code == 200, revised.json()
+    verified = revised.json()
+    assert verified['version'] == 2 and verified['validation']['table_selection'] == selection
+    assert verified['validation']['sheets'][0]['data_rows'] == 5
+    rejected = client.post(batch_url + '/approve', json={'approved_by': 'REVIEWER-01',
+                           'expected_result_digest': verified['result_digest']})
+    assert rejected.status_code == 409 and err(rejected) == 'APPROVAL_BLOCKED_HOLD'
+    assert client.get('/boms').json()['total'] == 0
 
 
 # ---------------------------------------------------------------- 저장 비활성(기본 설정)

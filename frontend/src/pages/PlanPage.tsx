@@ -51,7 +51,7 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
   const [span, setSpan] = useState(0);                                       // 0 = 예측이 덮는 마지막 달까지
   const [draft, setDraft] = useState<PlanResult | null>(null);              // 저장하지 않은 미리보기
   const [receipts, setReceipts] = useState<Record<string, string>>({});     // receipt_key → 바꿀 입고 수량
-  const [altKey, setAltKey] = useState('');                                  // 지금 보고 있는 "바꾼 결과"를 만든 조건
+  const [appliedOverrides, setAppliedOverrides] = useState<Record<string, string>>({});
   const [savedAlt, setSavedAlt] = useState('');                              // 그 조건으로 저장한 계획 실행
 
   const forecast: ForecastExecutionSummary | undefined = forecasts.find((f) => f.execution_id === forecastId);
@@ -64,7 +64,7 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
   useEffect(() => { setForecastDetail(null); if (forecastId) void apiClient.getForecast(forecastId).then(setForecastDetail).catch(() => undefined); }, [forecastId]);
 
   const adopt = (detail: PlanExecutionDetail) => {
-    setExecution(detail); setDraft(null); setAlt(null); setShowAlt(false); setOvertime({}); setReceipts({}); setSavedAlt(''); setAltKey(''); setMultiplier(1); setCell(null);
+    setExecution(detail); setDraft(null); setAlt(null); setShowAlt(false); setOvertime({}); setReceipts({}); setSavedAlt(''); setAppliedOverrides({}); setMultiplier(1); setCell(null);
     const plans = detail.result_snapshot.plans;
     setPlanId((id) => (plans.some((p) => p.plan_id === id) ? id : (plans.find((p) => p.feasibility !== 'INFEASIBLE') ?? plans[0])?.plan_id ?? ''));
   };
@@ -112,12 +112,13 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
   const overrides = useMemo(() => ({ ...(multiplier !== 1 ? { demand_multiplier: multiplier.toFixed(2) } : {}), ...overtime,
     ...Object.fromEntries(Object.entries(receipts).filter(([, v]) => QTY.test(v)).map(([k, v]) => [`receipt_qty.${k}`, v])) }), [multiplier, overtime, receipts]);
   const overridesKey = JSON.stringify(overrides);
+  const altKey = JSON.stringify(appliedOverrides);
   async function recalc() {
     if (!execution) return;
     setBusy(true); setMessage(null);
     try {
       const reply = await apiClient.whatIf({ ...parentCommand(execution), base_plan_execution_id: execution.execution_id }, overrides);
-      setAlt(reply.result); setShowAlt(true); setAltKey(overridesKey); setSavedAlt('');
+      setAlt(reply.result); setShowAlt(true); setAppliedOverrides(overrides); setSavedAlt('');
     } catch (error) { setMessage({ tone: 'bad', text: planFailure(error) }); }
     finally { setBusy(false); }
   }
@@ -133,7 +134,7 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
     } catch (error) { setMessage({ tone: 'bad', text: planFailure(error) }); }
     finally { setBusy(false); }
   }
-  const resetWhatIf = () => { setMultiplier(1); setOvertime({}); setReceipts({}); setAlt(null); setShowAlt(false); setAltKey(''); setSavedAlt(''); };
+  const resetWhatIf = () => { setMultiplier(1); setOvertime({}); setReceipts({}); setAlt(null); setShowAlt(false); setAppliedOverrides({}); setSavedAlt(''); };
   const openReceipts = execution?.input_snapshot?.scheduled_receipts;
 
   const baseResult = execution?.result_snapshot ?? draft;
@@ -147,7 +148,7 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
   const issues = result ? groupIssues(result) : [];
   const grid = useMemo(() => (result && selected ? loadGrid(result, selected.plan.plan_id) : null), [result, selected]);
   const fdemand = useMemo(() => demandOf(forecastDetail), [forecastDetail]);
-  const factor = showAlt && alt ? multiplier : 1;       // 조건을 바꾼 결과를 볼 때는 수요도 같은 배수로 견준다
+  const factor = showAlt && alt ? Number(appliedOverrides.demand_multiplier ?? '1') : 1;
   const demandTotal = viewMonths.reduce((a, m) => a + sumMonth(fdemand[m]) * factor, 0);
   const qty = (pid: string, m: string) => Number(selected?.plan.production.find((r) => r.product_id === pid && r.period === m)?.production_qty ?? 0);
   const picked = cell && grid ? grid.rows.find((r) => r.id === cell.id && r.kind === cell.kind)?.cells[cell.month] : null;
@@ -167,7 +168,7 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
   const budget = cell ? base.data?.budgets[`${cell.id}.${cell.month}`] : undefined;
   // 칸을 고르면 입력값을 그 칸의 지금 잔업 한도보다 40시간 많게 맞춰 둔다. 같은 값을 넣어 아무 변화가 없는 일을 막는다.
   useEffect(() => { if (budget && !overtime[otKey]) setOtHours(String(budget.overtime + 40)); }, [cell?.id, cell?.month, budget?.overtime]);
-  const overrideText = Object.entries(overrides).map(([k, v]) => (k === 'demand_multiplier' ? `수요 ×${v}` : k.startsWith('receipt_qty.') ? `발주 ${k.slice('receipt_qty.'.length)} 입고 ${num(v, 3)}` : `${names[k.split('.')[1]] ?? k.split('.')[1]} ${shortMonth(k.split('.')[2])} 잔업 한도 ${v}시간`)).join(', ');
+  const overrideText = Object.entries(appliedOverrides).map(([k, v]) => (k === 'demand_multiplier' ? `수요 ×${v}` : k.startsWith('receipt_qty.') ? `발주 ${k.slice('receipt_qty.'.length)} 입고 ${num(v, 3)}` : `${names[k.split('.')[1]] ?? k.split('.')[1]} ${shortMonth(k.split('.')[2])} 잔업 한도 ${v}시간`)).join(', ');
 
   const fact = (label: string, v: number, unit: string) => <span className={`fact${v ? ' bad' : ''}`}>{label} <b>{v ? `${v}${unit}` : '없음'}</b></span>;
 

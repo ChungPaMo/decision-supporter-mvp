@@ -1,3 +1,5 @@
+import type { XlsxTableSelection } from './ingestion';
+
 // 공통 타입
 export interface ApiError {
   detail: {
@@ -57,6 +59,7 @@ export interface ValidationResult {
   blocking_error_count: number;
   warning_count: number;
   sheets: ValidationSheet[];
+  table_selection?: XlsxTableSelection;
 }
 
 export interface ValidationSheet {

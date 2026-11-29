@@ -42,6 +42,7 @@ export default function XlsxRangePicker({ file, value, onChange, disabled = fals
   const [sheet, setSheet] = useState('');
   const [origin, setOrigin] = useState({ row: 1, col: 1 });
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [candidates, setCandidates] = useState<XlsxTableSelection[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const seq = useRef(0);
@@ -50,13 +51,19 @@ export default function XlsxRangePicker({ file, value, onChange, disabled = fals
     const ticket = ++seq.current;
     setBusy(true); setError('');
     try {
-      const reply = await apiClient.xlsxLayout(file, nextSheet ? { sheet: nextSheet, row_start: row, row_limit: WINDOW_ROWS, col_start: col, col_limit: WINDOW_COLS } : undefined);
+      const reply = await apiClient.xlsxLayout(file, nextSheet ? { sheet: nextSheet, row_start: row, row_limit: WINDOW_ROWS, col_start: col, col_limit: WINDOW_COLS, detect_tables: row === 1 && col === 1 } : undefined);
       if (ticket !== seq.current) return;
       setLayout(reply); setOrigin({ row, col });
+      if (reply.table_candidates) setCandidates(reply.table_candidates);
     } catch (problem) { if (ticket === seq.current && (problem as { detail?: { code?: string } })?.detail?.code !== 'DATASET_CHANGED') setError(rangeFailure(problem)); }
     finally { if (ticket === seq.current) setBusy(false); }
   }
-  const chooseSheet = (name: string) => { setSheet(name); setDraft(EMPTY); if (value) onChange(null); if (name) void load(name, 1, 1); };
+  const chooseSheet = (name: string) => { setSheet(name); setDraft(EMPTY); setCandidates([]); if (value) onChange(null); if (name) void load(name, 1, 1); };
+  const chooseCandidate = (candidate: XlsxTableSelection) => {
+    setDraft({ header_row: String(candidate.header_row), data_start_row: String(candidate.data_start_row),
+      data_end_row: String(candidate.data_end_row), first_col: String(candidate.first_col), last_col: String(candidate.last_col) });
+    if (value) onChange(null);
+  };
   const edit = (key: keyof Draft, text: string) => { setDraft({ ...draft, [key]: text }); if (value) onChange(null); };
   const info = layout?.sheets.find((item) => item.name === sheet);
   const numbers = { header: Number(draft.header_row), start: Number(draft.data_start_row), end: Number(draft.data_end_row), first: Number(draft.first_col), last: Number(draft.last_col) };
@@ -89,6 +96,12 @@ export default function XlsxRangePicker({ file, value, onChange, disabled = fals
         {layout.sheets.map((item) => <option key={item.name} value={item.name} disabled={item.visibility !== 'visible'}>{item.name}{VISIBILITY[item.visibility]} · {item.max_row}행 × {item.max_col}열</option>)}
       </select></label>
       {win && <>
+        {candidates.length > 0 && <div className="actions start" role="group" aria-label="탐지한 표 후보">
+          {candidates.map((candidate) => <button type="button" className="button" disabled={disabled || busy}
+            key={`${candidate.header_row}-${candidate.first_col}`} onClick={() => chooseCandidate(candidate)}>
+            헤더 {candidate.header_row}행 · {columnLetter(candidate.first_col)}~{columnLetter(candidate.last_col)}열 · {candidate.data_start_row}~{candidate.data_end_row}행
+          </button>)}
+        </div>}
         <div className="actions start">
           <button type="button" className="button" disabled={disabled || busy || origin.row <= 1} onClick={() => void load(sheet, Math.max(1, origin.row - WINDOW_ROWS), origin.col)}>위 {WINDOW_ROWS}행</button>
           <button type="button" className="button" disabled={disabled || busy || !info || win.last_row >= info.max_row} onClick={() => void load(sheet, origin.row + WINDOW_ROWS, origin.col)}>아래 {WINDOW_ROWS}행</button>

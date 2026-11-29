@@ -16,7 +16,8 @@ import json
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from pydantic import ValidationError
 
 from app.batches.schemas import (
     ApproveRequest, BatchDetail, BatchPage, BomPage, DemandPage, InventoryPage, MaterialPage, ProductPage, RejectRequest, RevalidateRequest,
@@ -27,6 +28,7 @@ from app.config import get_settings
 from app.contracts import BatchStatus
 from app.errors import ERROR_RESPONSES, ApiError, ErrorCode
 from app.ingest.parsing import MAX_BYTES
+from contracts.interfaces.xlsx import XlsxTableSelection
 
 router = APIRouter(tags=["batches"], responses=ERROR_RESPONSES)
 
@@ -47,11 +49,13 @@ Service = Annotated[BatchService, Depends(get_service)]
 @router.post("/batches", response_model=BatchDetail, status_code=201, summary="파일 업로드 → 원본 보관 + 검증 (승인 전, 업무 테이블 반영 없음)")
 async def create_batch(
     svc: Service,
+    request: Request,
     file: UploadFile = File(...),
     entity: str = Form("monthly_demand", description="monthly_demand | product | material | bom | inventory | capacity | routing | scheduled_receipt"),
     default_unit: str | None = Form(None, description="월별 수요 파일에 단위 열이 없을 때 적용 (다른 entity 는 단위 열 필수)"),
     column_overrides: str | None = Form(None, description='JSON 객체. 예: {"demand_qty": "C"}'),
     sheet: str | None = Form(None),
+    table_selection: str | None = Form(None, description="JSON XlsxTableSelection. The original workbook and range are preserved."),
     source_type: str = Form("CLIENT_UPLOAD", description="CLIENT_UPLOAD | PUBLIC_DEMAND | SYNTHETIC (후자 둘은 source_note 필수)"),
     source_note: str | None = Form(None),
     created_by: str | None = Form(None, description="업로더 역할 코드(선택)"),
@@ -67,9 +71,18 @@ async def create_batch(
                 raise ValueError
         except ValueError:
             raise ApiError(422, ErrorCode.BAD_COLUMN_OVERRIDES, "column_overrides 는 {필드: 열 이름} JSON 객체여야 합니다.")
+    selections = (await request.form()).getlist('table_selection')
+    selection = None
+    if selections:
+        try:
+            if len(selections) != 1 or not table_selection or len(table_selection) > 1024:
+                raise ValueError
+            selection = XlsxTableSelection.model_validate_json(table_selection)
+        except (ValueError, ValidationError):
+            raise ApiError(422, ErrorCode.XLSX_RANGE_INVALID, '원본 SHA-256이 포함된 표 범위를 한 번 지정하세요.') from None
     data = await file.read(MAX_BYTES + 1)
     rec = svc.create_batch(file.filename or "", data, entity=entity, default_unit=default_unit, column_overrides=overrides, sheet=sheet,
-                           source_type=source_type, source_note=source_note, created_by=created_by)
+                           source_type=source_type, source_note=source_note, created_by=created_by, table_selection=selection)
     return to_detail(rec)
 
 

@@ -77,6 +77,13 @@ class MappingSheetReply(StrictModel):
     holds: list[str]
 
 
+class MappingAIReviewStatus(StrictModel):
+    status: Literal['DISABLED', 'BLOCKED', 'NOT_NEEDED', 'REVIEW', 'HOLD', 'UNAVAILABLE']
+    issue: str | None = None
+    models: list[str] = Field(default_factory=list)
+    changed_columns: int = Field(default=0, ge=0)
+
+
 class MappingReply(StrictModel):
     contract_version: str = INGESTION_VERSION
     dataset_id: DatasetId
@@ -86,6 +93,7 @@ class MappingReply(StrictModel):
     master_digest: str | None
     sheets: list[MappingSheetReply]
     table_selection: XlsxTableSelection | None = Field(default=None, exclude_if=lambda value: value is None)
+    ai_review: MappingAIReviewStatus | None = Field(default=None, exclude_if=lambda value: value is None)
     saved_rule_storage: Literal['NOT_IMPLEMENTED'] = 'NOT_IMPLEMENTED'
     approval_required: Literal[True] = True
     auto_approve: Literal[False] = False

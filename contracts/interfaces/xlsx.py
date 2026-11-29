@@ -62,4 +62,5 @@ class XlsxLayoutReply(StrictModel):
     filename: str
     sheets: list[XlsxSheetLayout] = Field(max_length=8)
     window: XlsxLayoutWindow | None = None
+    table_candidates: list[XlsxTableSelection] | None = Field(default=None, max_length=25, exclude_if=lambda value: value is None)
     persisted: Literal[False] = False

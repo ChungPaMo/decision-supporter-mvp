@@ -19,6 +19,8 @@ from contextlib import contextmanager
 from decimal import Decimal
 from enum import Enum
 
+from pydantic import ValidationError
+
 from app.batches import receipts
 from app.batches.repository import (
     ApprovedBom, ApprovedDemand, ApprovedInventory, ApprovedMaterial, ApprovedProduct, BatchRecord, BatchRepository, BatchTx,
@@ -33,6 +35,7 @@ from app.ingest.pipeline import (
     ENTITIES, BomLineRecordOut, InventoryRecordOut, MaterialRecordOut, PreviewOut, ProductRecordOut, RecordOut, result_digest, run_preview, snapshot,
 )
 from app.ingest.validation import MasterData
+from contracts.interfaces.xlsx import XlsxTableSelection
 
 ACTOR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{1,59}$")      # 역할 코드 (예: REVIEWER-01). 공백·한글(실명) 불가
 MAX_LISTED = 50
@@ -84,7 +87,9 @@ class BatchService:
         except RepositoryError as exc:
             raise ApiError(500, ErrorCode.PERSISTENCE_ERROR, "저장 중 오류가 발생해 모든 변경을 취소했습니다 (상태 변경 없음).") from exc
 
-    def _run(self, tx: BatchTx, filename, data, entity, default_unit, overrides, sheet) -> PreviewOut:
+    def _run(self, tx: BatchTx, filename, data, entity, default_unit, overrides, sheet, table_selection=None) -> PreviewOut:
+        if table_selection is not None and (entity not in ENTITY_FIELDS or sheet is not None):
+            raise ApiError(422, ErrorCode.XLSX_RANGE_INVALID, '표 범위는 일반 매핑 유형에서 단독으로 지정하세요.')
         if entity == receipts.ENTITY:
             try:
                 return receipts.preview(tx, getattr(self.repo, 'dataset_id', 'TISSUE-LEGACY'),
@@ -102,13 +107,24 @@ class BatchService:
         master = MasterData({p.product_id: p for p in tx.list_known_products()}, {m.material_id: m for m in tx.list_known_materials()},
                             sorted(tx.list_known_boms(), key=lambda b: b.bom_id))
         try:
-            return run_preview(filename, data, entity, default_unit, overrides or None, sheet, master)
+            return run_preview(filename, data, entity, default_unit, overrides or None, sheet, master,
+                               table_selection=table_selection)
         except FileError as exc:
             raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from exc
 
     @staticmethod
     def _settings(default_unit, overrides, sheet) -> dict:
         return {"default_unit": default_unit, "column_overrides": overrides or {}, "sheet": sheet}
+
+    @staticmethod
+    def _stored_selection(batch: BatchRecord) -> XlsxTableSelection | None:
+        data = (batch.validation_result or {}).get('table_selection')
+        if data is None:
+            return None
+        try:
+            return XlsxTableSelection.model_validate(data)
+        except ValidationError:
+            raise ApiError(409, ErrorCode.RESULT_CHANGED, '저장된 표 범위를 확인할 수 없습니다.') from None
 
     @staticmethod
     def _duplicate_error(existing: BatchRecord | None, requested: BatchRecord) -> ApiError:
@@ -137,7 +153,8 @@ class BatchService:
     # ------------------------------------------------------------ 업로드
     def create_batch(self, filename: str, data: bytes, *, entity: str = "monthly_demand", default_unit: str | None = None,
                      column_overrides: dict | None = None, sheet: str | None = None, source_type: str = SourceType.CLIENT_UPLOAD.value,
-                     source_note: str | None = None, created_by: str | None = None) -> BatchRecord:
+                     source_note: str | None = None, created_by: str | None = None,
+                     table_selection: XlsxTableSelection | None = None) -> BatchRecord:
         if entity not in BATCH_ENTITIES:
             raise ApiError(422, ErrorCode.UNSUPPORTED_ENTITY, f"지원하는 entity: {list(ENTITIES)}")
         if source_type not in {s.value for s in SourceType}:
@@ -150,7 +167,7 @@ class BatchService:
         rec = None
         try:
             with self._tx() as tx:
-                preview = self._run(tx, filename, data, entity, default_unit, column_overrides, sheet)
+                preview = self._run(tx, filename, data, entity, default_unit, column_overrides, sheet, table_selection)
                 digest = result_digest(preview, self._settings(default_unit, column_overrides, sheet))
                 rec = BatchRecord(
                     batch_id=uuid.uuid4(), dataset_id=getattr(self.repo, "dataset_id", "TISSUE-LEGACY"),
@@ -243,7 +260,8 @@ class BatchService:
             if evidence and (default_unit is not None or column_overrides or sheet is not None):
                 raise ApiError(409, ErrorCode.TRANSFORM_BLOCKED, 'Transformed output columns are fixed; review a new transformation to change policy.')
             self._verify_transformation(tx, b, evidence)
-            preview = self._run(tx, b.source_name, tx.get_file(batch_id), b.entity, default_unit, column_overrides, sheet)
+            preview = self._run(tx, b.source_name, tx.get_file(batch_id), b.entity, default_unit, column_overrides, sheet,
+                                self._stored_selection(b))
             digest = result_digest(preview, self._settings(default_unit, column_overrides, sheet))
             return tx.update_validation(batch_id, ValidationUpdate(
                 status=preview.status, default_unit=default_unit, column_overrides=column_overrides or {}, sheet_filter=sheet,
@@ -268,10 +286,11 @@ class BatchService:
             if b.result_digest != expected_result_digest:
                 raise ApiError(409, ErrorCode.RESULT_CHANGED, "화면에서 본 검증 결과와 현재 결과가 다릅니다. 다시 조회한 뒤 확인하고 승인하세요.",
                                {"current_result_digest": b.result_digest})
-            # 저장된 원본을 다시 검증한다. 요약(validation_result)은 신뢰하지 않는다.
+            # 저장된 원본과 검증 당시의 범위로 결과를 다시 계산한다.
             self._verify_transformation(tx, b, tx.transformation_for_batch(batch_id))
             settings = self._settings(b.default_unit, b.column_overrides, b.sheet_filter)
-            preview = self._run(tx, b.source_name, tx.get_file(batch_id), b.entity, b.default_unit, b.column_overrides, b.sheet_filter)
+            preview = self._run(tx, b.source_name, tx.get_file(batch_id), b.entity, b.default_unit, b.column_overrides,
+                                b.sheet_filter, self._stored_selection(b))
             if preview.status != BatchStatus.READY_FOR_APPROVAL.value or result_digest(preview, settings) != b.result_digest:
                 raise ApiError(409, ErrorCode.RESULT_CHANGED,
                                "저장된 원본을 다시 검증한 결과가 기존 결과와 다릅니다 (검증 규칙이 바뀌었을 수 있음). 다시 검증한 뒤 승인하세요.",

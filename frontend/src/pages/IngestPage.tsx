@@ -1,6 +1,6 @@
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { BatchSt, Empty, ENTITY_NAME, failure, failureCode, go, Icon, Kpi, Notice, num, St, Tag, when } from '../app/core';
-import IngestAssistPanel from '../components/IngestAssistPanel';
+import IngestAssistPanel, { NormalizedRows } from '../components/IngestAssistPanel';
 import SalesTransformPanel from '../components/SalesTransformPanel';
 import XlsxRangePicker, { isXlsx } from '../components/XlsxRangePicker';
 import { apiClient, DocumentVerdict, sha256Hex } from '../services/api';
@@ -65,6 +65,10 @@ function decide(result: ClassificationResult, name: string): Pick<Item, 'slot' |
   return { slot: null, kind: UNKNOWN, note: result.reasons[0] ?? '무슨 자료인지 알아보지 못했습니다.' };
 }
 const isDetail = (batch: Item['batch']): batch is BatchDetail => !!batch && 'validation' in batch;
+function sameRange(selected: XlsxTableSelection | null, saved?: XlsxTableSelection) {
+  if (!selected || !saved) return !selected && !saved;
+  return (Object.keys(selected) as Array<keyof XlsxTableSelection>).every((key) => selected[key] === saved[key]);
+}
 
 export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   const [items, setItems] = useState<Item[]>([]);
@@ -72,6 +76,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   const [sorting, setSorting] = useState(false);
   const [server, setServer] = useState<BatchSummary[]>([]);
   const [selected, setSelected] = useState<string>('product');
+  const [reviewBatchId, setReviewBatchId] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
   const [running, setRunning] = useState(false);
@@ -113,7 +118,15 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
     });
   }, [items, server]);
   const loose = items.filter((i) => !i.slot);
-  const current = rows.find((r) => r.slot.key === selected) ?? rows[0];
+  const selectedRow = rows.find((row) => row.slot.key === selected) ?? rows[0];
+  const reviewingTransformation = selected === 'monthly_demand' && reviewBatchId !== null;
+  const reviewedBatch = reviewingTransformation
+    ? server.find((batch) => batch.batch_id === reviewBatchId && batch.entity === 'monthly_demand')
+    : undefined;
+  const current = reviewingTransformation
+    ? { slot: selectedRow.slot, batch: reviewedBatch ?? null,
+        item: reviewedBatch && selectedRow.item?.batch?.batch_id === reviewedBatch.batch_id ? selectedRow.item : null }
+    : selectedRow;
 
   async function sortDocuments(files: File[]) {
     setDocs({ total: files.length, results: [], busy: true, filter: null });
@@ -141,7 +154,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
       if (files.length > SORT_ONLY_OVER) { await sortDocuments(files); return; }
       setDocs(null);
       await place(files);
-    } finally { if (alive.current) { setStaged([]); setSorting(false); } }
+    } finally { if (alive.current) { setStaged((remaining) => remaining.filter((file) => !files.includes(file))); setSorting(false); } }
   }
   async function place(files: File[]) {
     const fresh: Item[] = files.map((file) => ({ id: `${file.name}-${file.size}-${file.lastModified}`, file, sha: '', slot: null, kind: '', note: '', manual: false, batch: null, busy: true, error: '', range: null, picks: {} }));
@@ -154,7 +167,11 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
         const verdict = decide(await apiClient.classifyFile(item.file, false), item.file.name);
         const slot = verdict.slot && !taken.has(verdict.slot) ? verdict.slot : null;
         if (slot) taken.add(slot);
-        patch(item.id, { sha, slot, kind: verdict.kind, note: verdict.slot && !slot ? `${slotOf(verdict.slot)?.label} 줄에 이미 다른 파일이 있습니다.` : verdict.note, busy: false, batch: slot ? match(list, sha, slotOf(slot)?.entity) : null });
+        const document = !verdict.slot && isXlsx(item.file)
+          ? (await apiClient.classifyDocuments([item.file]).catch(() => null))?.results[0] : null;
+        let note = verdict.slot && !slot ? `${slotOf(verdict.slot)?.label} 줄에 이미 다른 파일이 있습니다.` : verdict.note;
+        if (document?.readable) note = `문서 종류: ${document.category} · 등록 유형 확인 필요. ${note}`;
+        patch(item.id, { sha, slot, kind: verdict.kind, note, busy: false, batch: slot ? match(list, sha, slotOf(slot)?.entity) : null });
       } catch (error) { patch(item.id, { busy: false, kind: UNKNOWN, error: failure(error) }); }
     }
   }
@@ -171,11 +188,15 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   async function register(item: Item): Promise<BatchDetail | null> {
     const slot = slotOf(item.slot);
     if (!slot) return null;
-    if (item.range) { patch(item.id, { error: '표 범위를 적용한 상태로는 등록할 수 없습니다. 범위를 해제하면 파일 전체로 등록합니다. 범위를 쓰는 저장은 아래 "판매 원장으로 월별 수요 만들기"에서만 됩니다.' }); return null; }
+    if (item.range && !ASSISTED.includes(slot.entity)) return null;
     patch(item.id, { busy: true, error: '' });
     try {
       const sha = item.sha || await sha256Hex(item.file);
-      const created = await apiClient.uploadBatch(item.file, slot.entity, { source_type: source, source_note: note, created_by: actorOk ? actor : undefined, ...(Object.keys(item.picks).length ? { column_overrides: item.picks } : {}) });
+      const created = await apiClient.uploadBatch(item.file, slot.entity, {
+        source_type: source, source_note: note, created_by: actorOk ? actor : undefined,
+        ...(Object.keys(item.picks).length ? { column_overrides: item.picks } : {}),
+        ...(item.range ? { table_selection: item.range } : {}),
+      });
       patch(item.id, { busy: false, batch: created, sha });
       return created;
     } catch (error) {
@@ -183,7 +204,8 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
         // 서버가 알려 준 배치를 다시 읽어 원본 SHA 와 유형이 같은지 확인한다. 파일 이름으로 찾지 않는다.
         const id = (error as { detail?: { details?: { batch_id?: string } } })?.detail?.details?.batch_id;
         const detail = id ? await apiClient.getBatch(id).catch(() => null) : null;
-        const same = !!detail && !!item.sha && detail.file.sha256 === item.sha && detail.entity === slot.entity && detail.status !== 'REJECTED';
+        const same = !!detail && !!item.sha && detail.file.sha256 === item.sha && detail.entity === slot.entity && detail.status !== 'REJECTED'
+          && sameRange(item.range, detail.validation?.table_selection);
         patch(item.id, { busy: false, batch: same ? detail : null, error: same ? '' : '같은 파일이 이미 올라가 있다고 하지만 그 자료를 확인하지 못했습니다. 승인하지 않았습니다. "기록"에서 확인한 뒤 다시 올리세요.' });
         await loadServer().catch(() => undefined);
         return same ? detail : null;
@@ -222,6 +244,10 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
       setSelected(slot.key);
       let batch = item.batch;
       if (batch?.status === 'APPROVED') continue;
+      if (item.range) {
+        setMessage({ tone: 'warn', text: `${slot.label}의 선택 범위는 개별 등록하고 검증 결과를 확인한 뒤 승인하세요.` });
+        break;
+      }
       if (!batch || batch.status === 'REJECTED') batch = await register(item);
       if (!batch) { setMessage({ tone: 'bad', text: `${slot.label}(${item.file.name})에서 멈췄습니다. 오른쪽에서 원인을 확인하세요.` }); break; }
       if (batch.status === 'APPROVED') continue;
@@ -234,15 +260,17 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   }
 
   async function open(key: string) {
-    setSelected(key); setOverrides({});
+    setSelected(key); setReviewBatchId(null); setOverrides({});
     const row = rows.find((r) => r.slot.key === key);
     if (row?.item && row.batch && !isDetail(row.batch)) { try { patch(row.item.id, { batch: await apiClient.getBatch(row.batch.batch_id) }); } catch { /* 요약만 보여 준다 */ } }
   }
   const [peek, setPeek] = useState<BatchDetail | null>(null);
   useEffect(() => {
+    let active = true;
     setPeek(null);
-    if (current && !current.item && current.batch) void apiClient.getBatch(current.batch.batch_id).then((d) => { if (alive.current) setPeek(d); }).catch(() => undefined);
-  }, [current?.batch?.batch_id, current?.item]);
+    if (current && !current.item && current.batch) void apiClient.getBatch(current.batch.batch_id).then((d) => { if (active) setPeek(d); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [current?.batch?.batch_id, current?.batch?.version, current?.item]);
 
   const done = rows.filter((r) => !r.slot.optional && r.batch?.status === 'APPROVED').length;
   const masterReady = rows.filter((r) => (r.slot.key === 'product' || r.slot.key === 'material') && r.batch?.status === 'APPROVED').length === 2;
@@ -255,6 +283,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   const detail = isDetail(batch) ? batch : peek && peek.batch_id === batch?.batch_id ? peek : null;
   const holds = detail?.validation?.sheets.flatMap((sheet) => sheet.holds) ?? [];
   const issues = detail?.validation?.sheets.flatMap((sheet) => sheet.issues) ?? [];
+  const reviewedRange = detail?.validation?.table_selection;
   const busyAny = running || sorting || items.some((i) => i.busy);
   const anyAction = rows.some((r) => (r.item && r.batch?.status !== 'APPROVED') || (r.batch && r.batch.status !== 'APPROVED'));
   // 예정 입고 줄을 보고 있을 때만 승인된 입고 원장을 읽는다.
@@ -315,12 +344,13 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
             <td>{item ? <span className="name"><b>{item.file.name}</b><span className="code">{num(item.file.size / 1024, 0)} KB · {item.manual ? '직접 고름' : '자동 인식'}</span></span> : b ? <span className="name"><b>{b.file.name}</b><span className="code">{b.status === 'APPROVED' ? `${when(b.approved_at)} 승인` : '이전에 등록함'}</span></span> : <span className="faint">파일을 놓으세요</span>}</td>
             <td className="nw">{item?.error ? <St tone="bad">문제 있음</St> : item?.busy ? <St tone="info">처리 중</St> : b ? <BatchSt status={b.status} /> : item ? <St>등록 전</St> : <St>없음</St>}</td>
             {anyAction && <td onClick={(e) => e.stopPropagation()}><div className="actions">
-              {item && (!b || b.status === 'REJECTED') && <button type="button" className="btn sm" disabled={item.busy || running || !noteOk || !!item.range} onClick={() => void register(item).then(finish)}>등록</button>}
+              {item && (!b || b.status === 'REJECTED') && <button type="button" className="btn sm" disabled={item.busy || running || !noteOk || (!!item.range && !ASSISTED.includes(slot.entity))} onClick={() => void register(item).then(finish)}>{item.range ? '선택 범위 등록' : '등록'}</button>}
               {b?.status === 'READY_FOR_APPROVAL' && <button type="button" className="btn primary sm" disabled={busyAny || !actorOk} onClick={() => void approve(item, b).then(finish)}>승인</button>}
               {(b?.status === 'MAPPING_HOLD' || b?.status === 'HAS_ERRORS') && <button type="button" className="btn sm" onClick={() => void open(slot.key)}>확인하기</button>}
             </div></td>}</tr>)}</tbody></table></div>
           {loose.length > 0 && <div className="alerts">{loose.map((item) => <div className="alert warn" key={item.id}><i /><div><b>{item.file.name}</b><br /><span>{item.error || item.note || '유형을 정하지 못했습니다.'}</span></div>
-            <select className="select" aria-label={`${item.file.name}의 자료 종류`} value="" onChange={(e) => patch(item.id, { slot: e.target.value, manual: true, error: '', batch: match(server, item.sha, slotOf(e.target.value)?.entity) })}>
+            <select className="select" aria-label={`${item.file.name}의 자료 종류`} value="" disabled={item.busy || sorting}
+              onChange={(e) => patch(item.id, { slot: e.target.value, manual: true, error: '', batch: match(server, item.sha, slotOf(e.target.value)?.entity) })}>
               <option value="">자료 종류 고르기</option>{SLOTS.filter((s) => !rows.find((r) => r.slot.key === s.key)?.item).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>)}</div>}
           {orphans.length > 0 && <div className="alerts">{orphans.map((b) => <div className="alert warn" key={b.batch_id}><i /><div><b>{b.file.name}</b> <span>· {ENTITY_NAME[b.entity]}로 올라가 있지만 양식이 맞지 않습니다</span></div>
             <button type="button" className="btn danger sm" disabled={!actorOk} onClick={() => { if (!reason.trim()) setReason('잘못 올린 파일'); void apiClient.rejectBatch(b.batch_id, actor, reason.trim() || '잘못 올린 파일').then(() => { setMessage({ tone: 'ok', text: `${b.file.name}을 반려했습니다.` }); return finish(); }).catch((e) => setMessage({ tone: 'bad', text: failure(e) })); }}>반려</button></div>)}</div>}
@@ -338,6 +368,8 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
               <dt>문제없는 행</dt><dd className="num">{num(detail.validation.sheets.reduce((a, s) => a + s.valid_records, 0))}</dd>
               <dt>오류 · 경고</dt><dd className="num" style={detail.validation.blocking_error_count ? { color: 'var(--bad)' } : undefined}>{detail.validation.blocking_error_count} · {detail.validation.warning_count}</dd>
               {detail.approved_at && <><dt>승인</dt><dd>{when(detail.approved_at)} · {detail.approved_by}</dd></>}</dl>}
+            {reviewedRange && <p className="small muted">등록 범위 {reviewedRange.sheet} · 헤더 {reviewedRange.header_row}행 · 데이터 {reviewedRange.data_start_row}~{reviewedRange.data_end_row}행</p>}
+            {reviewedRange && detail?.validation && <NormalizedRows validation={detail.validation} />}
             {holds.length > 0 && <><h3>열을 지정해야 합니다</h3>
               {holds.slice(0, 8).map((hold, i) => <label className="field" key={`${hold.field}-${i}`}>{hold.message}
                 {hold.field ? <input list={`cand-${i}`} value={overrides[hold.field] ?? ''} onChange={(e) => setOverrides({ ...overrides, [hold.field]: e.target.value })} placeholder="원본의 열 이름 또는 열 문자 (예: B)" /> : null}
@@ -353,7 +385,9 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
                     overrides={draftItem.picks} onOverrides={(picks) => patch(draftItem.id, { picks })} useApprovedMaster={masterReady} disabled={draftItem.busy || running} />
                 : <p className="small muted">{current.slot.label}은 열 추천을 지원하지 않습니다. 표준 열 이름 그대로 등록하고, 등록 뒤 검증 결과에서 열을 확인하세요.</p>}
             </div>}
-            {draftItem?.range && <Notice tone="warn">표 범위를 적용한 상태입니다. 일반 등록은 범위를 지원하지 않아 등록이 막혀 있습니다. 범위를 해제하면 파일 전체로 등록합니다.</Notice>}
+            {draftItem?.range && (ASSISTED.includes(current.slot.entity)
+              ? <Notice tone="info">선택한 범위만 등록하고 검증합니다. 승인 전에 확인할 수 있습니다.</Notice>
+              : <Notice tone="warn">이 자료 유형은 선택 범위 등록을 지원하지 않습니다.</Notice>)}
             {current.slot.key === 'scheduled_receipt' && <>
               <h3>승인된 예정 입고</h3>
               <label className="field">언제 기준으로 볼까요<input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
@@ -366,7 +400,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
                   <p className="small muted">전체 {ledger.total}건 중 {ledger.items.length}건. 발주별로 가장 최근 개정만 보여 줍니다.</p></>}
             </>}
             <div className="actions">
-              {current.item && (!batch || batch.status === 'REJECTED') && <button type="button" className="btn" disabled={current.item.busy || !noteOk || !!current.item.range} onClick={() => void register(current.item!).then(finish)}>{Object.keys(current.item.picks).length ? '고른 열로 등록' : '등록'}</button>}
+              {current.item && (!batch || batch.status === 'REJECTED') && <button type="button" className="btn" disabled={current.item.busy || running || !noteOk || (!!current.item.range && !ASSISTED.includes(current.slot.entity))} onClick={() => void register(current.item!).then(finish)}>{current.item.range ? '선택 범위 등록' : Object.keys(current.item.picks).length ? '고른 열로 등록' : '등록'}</button>}
               {batch?.status === 'READY_FOR_APPROVAL' && <button type="button" className="btn primary" disabled={busyAny || !actorOk} onClick={() => void approve(current.item, batch).then(finish)}><Icon name="check" />승인</button>}
               {current.item && batch?.status !== 'APPROVED' && <button type="button" className="btn" onClick={() => patch(current.item!.id, { slot: null, manual: true, batch: null })}>다른 종류로 옮기기</button>}
             </div>
@@ -387,7 +421,8 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
 
     <section className="panel"><header><div><h2>판매 원장으로 월별 수요 만들기</h2><p>월별 수요 파일이 없고 주문 단위 판매 원장만 있을 때 씁니다. 변환 결과를 저장하면 승인 전 월별 수요 자료가 만들어집니다.</p></div>
       <button type="button" className="btn" aria-expanded={salesOpen} onClick={() => setSalesOpen(!salesOpen)}>{salesOpen ? '접기' : '열기'}</button></header>
-      {salesOpen && <div className="body legacy"><SalesTransformPanel key={datasetId} canUseMaster={masterReady} disabled={busyAny} onBatch={() => { setSelected('monthly_demand'); void finish(); }} /></div>}
+      {salesOpen && <div className="body legacy"><SalesTransformPanel key={datasetId} canUseMaster={masterReady} disabled={busyAny}
+        onBatch={(batchId) => { setSelected('monthly_demand'); setReviewBatchId(batchId); setOverrides({}); void finish(); }} /></div>}
     </section>
   </>;
 }

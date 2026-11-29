@@ -24,6 +24,10 @@ export interface MappingSheetReply {
 export interface MappingReply {
   dataset_id: string; entity: CoreEntity; source_sha256: string; master_scope: string | null;
   sheets: MappingSheetReply[]; persisted: false;
+  ai_review?: {
+    status: 'DISABLED' | 'BLOCKED' | 'NOT_NEEDED' | 'REVIEW' | 'HOLD' | 'UNAVAILABLE';
+    issue: string | null; models: string[]; changed_columns: number;
+  };
 }
 export interface ClassifiedMappingReply {
   dataset_id: string; source_sha256: string; classification: ClassificationResult;
@@ -69,6 +73,7 @@ export interface XlsxTableSelection {
 }
 export interface XlsxLayoutReply {
   source_sha256: string; filename: string;
+  table_candidates?: XlsxTableSelection[];
   sheets: Array<{ name: string; visibility: 'visible' | 'hidden' | 'veryHidden'; max_row: number; max_col: number }>;
   window: null | {
     sheet: string; first_row: number; last_row: number; first_col: number; last_col: number;

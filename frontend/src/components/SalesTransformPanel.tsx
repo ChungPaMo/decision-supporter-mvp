@@ -31,7 +31,11 @@ const failure = (error: unknown) => {
   if (detail?.code === 'RESULT_CHANGED') return `원본·범위·정책·승인 마스터 중 하나가 검토한 미리보기와 다릅니다. 변환 미리보기를 다시 실행하고 확인한 뒤 저장하세요. (${detail.code})`;
   if (detail?.code === 'TRANSFORM_BLOCKED') return `정책을 확인하지 않았거나, 오류가 있거나, 정상 월별 수요가 없어 저장할 수 없습니다. (${detail.code})`;
   if (detail?.code === 'DUPLICATE_UPLOAD') return `같은 월별 수요 결과가 이미 등록되어 있습니다. 변환 이력에서 기존 배치를 확인하세요. (${detail.code})`;
-  if (detail?.code === 'TRANSFORM_MAPPING_HOLD') return `필수 열을 찾지 못했습니다. 열 지정을 확인하세요. 범위를 지정했다면 그 범위의 헤더 이름이나 열 문자(예: C)를 입력합니다. (${detail.code})`;
+  if (detail?.code === 'TRANSFORM_MAPPING_HOLD') {
+    const role = detail.message?.match(/^Required source column is missing or ambiguous: ([a-z_]+)$/)?.[1];
+    const field = COLUMN_FIELDS.find((column) => column.key === role);
+    return `${field ? `필수 열 ‘${field.label}’이 없거나 구분되지 않습니다.` : '필수 열의 지정을 확인하세요.'} 원본에 값이 없으면 변환을 보류하세요. (${detail.code})`;
+  }
   if (/^XLSX_|ANALYSIS_LIMIT|FILE_TOO_LARGE|UNSUPPORTED_TYPE/.test(detail?.code ?? '')) return rangeFailure(error);
   return detail?.code ? `${detail.message ?? '요청이 거부되었습니다.'} (${detail.code})` : errorMessage(error);
 };
