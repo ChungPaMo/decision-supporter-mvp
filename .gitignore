@@ -54,6 +54,15 @@ uploads/
 .vscode/
 .idea/
 .artifacts/
+# Locally restored mapping weights and handoff archives
+*.pt
+*.pth
+*.joblib
+*.safetensors
+*.onnx
+*.onnx_data
+*.ckpt
+*.zip
 node_modules/
 dist/
 .e2e/

@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # The deployment operator must attest that every listed source is synthetic.
     ai_external_synthetic_sources: dict[DatasetId, frozenset[Sha256]] = Field(default_factory=dict)
     ai_mapping_enabled: bool = False
+    ai_mapping_fusion_enabled: bool = False
+    ai_mapping_fusion_datasets: frozenset[DatasetId] = Field(default_factory=frozenset)
+    ai_mapping_fusion_model_dir: Path | None = None
+    ai_mapping_fusion_solar_enabled: bool = False
     ai_embedding_enabled: bool = False
     document_parse_enabled: bool = False
     information_extract_enabled: bool = False

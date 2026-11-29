@@ -38,6 +38,12 @@ async def require_unambiguous_opt_in(request):
 def review_mapping_file(settings, provider, dataset_id, filename, content, selection, entity, overrides, requested):
     parsed = parse_analysis_file(filename, content, selection)
     baseline = recommend(parsed, entity, dataset_id, overrides=overrides)
+    if settings.ai_mapping_fusion_enabled:
+        from app.ingest.mapping_fusion_service import review_fusion
+
+        source = ApprovedSource(dataset_id, parsed.sha256)
+        if (review := review_fusion(settings, provider, source, requested, parsed, baseline)) is not None:
+            return review
     return mapping_review(settings, provider, parsed, baseline, requested=requested, overrides=overrides)
 
 

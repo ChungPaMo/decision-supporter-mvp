@@ -1,0 +1,6 @@
+# Optional CPU runtime for AI_MAPPING_FUSION_ENABLED. Install separately from the default API runtime.
+# Install the matching torch==2.6.0+cpu wheel from the trusted PyTorch CPU distribution or the verified handoff.
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.9.1
+joblib==1.6.0

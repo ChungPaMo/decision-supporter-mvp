@@ -174,6 +174,9 @@ class UpstageClient:
         self.tracker = tracker
         self.transport = transport
 
+    def with_settings(self, settings: Settings) -> 'UpstageClient':
+        return UpstageClient(settings, self.tracker, transport=self.transport)
+
     def _send(self, capability, source, requested, model, endpoint, data, *, mime='application/json',
               max_tokens=None, max_pages=None, mode=None):
         key = check_permission(self.settings, capability, source, requested=requested)
