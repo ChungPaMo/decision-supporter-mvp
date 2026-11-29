@@ -1227,6 +1227,23 @@
         "title": "Body_classify_file_classifications_file_post",
         "type": "object"
       },
+      "Body_collect_sales_ledger_classifications_sales_ledger_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_collect_sales_ledger_classifications_sales_ledger_post",
+        "type": "object"
+      },
       "Body_create_batch_batches_post": {
         "properties": {
           "column_overrides": {
@@ -2396,6 +2413,282 @@
           "next_action"
         ],
         "title": "ClassifiedMappingReply",
+        "type": "object"
+      },
+      "CollectSummary": {
+        "properties": {
+          "duplicate_files": {
+            "title": "Duplicate Files",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "hold_files": {
+            "title": "Hold Files",
+            "type": "integer"
+          },
+          "line_made_files": {
+            "title": "Line Made Files",
+            "type": "integer"
+          },
+          "missing_months": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Months",
+            "type": "array"
+          },
+          "other_files": {
+            "title": "Other Files",
+            "type": "integer"
+          },
+          "period_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period From"
+          },
+          "period_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period To"
+          },
+          "product_conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Product Conflicts",
+            "type": "array"
+          },
+          "product_files": {
+            "title": "Product Files",
+            "type": "integer"
+          },
+          "products": {
+            "title": "Products",
+            "type": "integer"
+          },
+          "qty_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Qty By Status",
+            "type": "object"
+          },
+          "rows_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rows By Status",
+            "type": "object"
+          },
+          "sales_files": {
+            "title": "Sales Files",
+            "type": "integer"
+          },
+          "sales_rows": {
+            "title": "Sales Rows",
+            "type": "integer"
+          },
+          "sold_but_not_listed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sold But Not Listed",
+            "type": "array"
+          },
+          "unreadable_files": {
+            "title": "Unreadable Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "sales_files",
+          "duplicate_files",
+          "hold_files",
+          "product_files",
+          "other_files",
+          "unreadable_files",
+          "sales_rows",
+          "rows_by_status",
+          "qty_by_status",
+          "period_from",
+          "period_to",
+          "missing_months",
+          "line_made_files",
+          "products",
+          "product_conflicts",
+          "sold_but_not_listed"
+        ],
+        "title": "CollectSummary",
+        "type": "object"
+      },
+      "CollectedColumn": {
+        "properties": {
+          "col": {
+            "title": "Col",
+            "type": "string"
+          },
+          "header": {
+            "title": "Header",
+            "type": "string"
+          }
+        },
+        "required": [
+          "header",
+          "col"
+        ],
+        "title": "CollectedColumn",
+        "type": "object"
+      },
+      "CollectedFile": {
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CollectedColumn"
+            },
+            "title": "Columns",
+            "type": "object"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "header_row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header Row"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_made": {
+            "title": "Line Made",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
+          }
+        },
+        "required": [
+          "file",
+          "kind",
+          "reason",
+          "sheet",
+          "header_row",
+          "rows",
+          "columns",
+          "duplicate_of",
+          "line_made"
+        ],
+        "title": "CollectedFile",
+        "type": "object"
+      },
+      "CollectedLedger": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "filename",
+          "years",
+          "rows",
+          "bytes",
+          "content"
+        ],
+        "title": "CollectedLedger",
+        "type": "object"
+      },
+      "CollectedProducts": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "rows",
+          "content"
+        ],
+        "title": "CollectedProducts",
         "type": "object"
       },
       "ColumnProfile": {
@@ -8628,6 +8921,50 @@
         "title": "RoutingStep",
         "type": "object"
       },
+      "SalesCollectReply": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/CollectedFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "ledgers": {
+            "items": {
+              "$ref": "#/components/schemas/CollectedLedger"
+            },
+            "title": "Ledgers",
+            "type": "array"
+          },
+          "module_version": {
+            "title": "Module Version",
+            "type": "string"
+          },
+          "products": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectedProducts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CollectSummary"
+          }
+        },
+        "required": [
+          "module_version",
+          "summary",
+          "files",
+          "ledgers",
+          "products"
+        ],
+        "title": "SalesCollectReply",
+        "type": "object"
+      },
       "SalesColumns": {
         "additionalProperties": false,
         "properties": {
@@ -11640,6 +11977,117 @@
           }
         },
         "summary": "원본 파일을 분류 DTO로 변환 (샘플 행은 명시적으로 허용한 만큼만, 저장 없음)",
+        "tags": [
+          "module-integration"
+        ]
+      }
+    },
+    "/classifications/sales-ledger": {
+      "post": {
+        "operationId": "collect_sales_ledger_classifications_sales_ledger_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_collect_sales_ledger_classifications_sales_ledger_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesCollectReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "여러 엑셀에서 판매 자료·제품 목록을 골라 표준 원장 CSV로 다시 쓰기 (저장 없음, 합산 없음, 제안 전용)",
         "tags": [
           "module-integration"
         ]

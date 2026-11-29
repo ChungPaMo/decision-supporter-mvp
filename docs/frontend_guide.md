@@ -246,3 +246,5 @@ CORS_ALLOW_ORIGINS=http://localhost:5173
 `PLAN_HISTORY_NOT_IMPLEMENTED` is the legacy error code for servers predating saved plan history.
 
 `POST /classifications/documents`는 여러 엑셀(.xlsx, .xlsm, .csv)을 multipart `files`로 받아 파일별 문서 종류(BOM/MPS/MRP/RCCP/CRP/MES/ERP/미분류/확인 필요), 확신도, 근거를 돌려준다. 요청당 50개·파일당 10MB까지이며 화면은 25개씩 나눠 보낸다. 저장하지 않고 DB를 쓰지 않으며, 업로드용 유형 추천(`/classifications/file`)이나 등록·승인과 무관한 추천 전용이다. 읽지 못한 파일은 오류 대신 `확인 필요`와 이유로 돌아온다. 화면은 `DocumentSortPanel`(데이터 업로드).
+
+`POST /classifications/sales-ledger`는 여러 엑셀을 multipart `files`로 한 번에 받아(300개·파일당 10MB·합계 60MB까지) 판매 자료와 제품 목록만 고르고, 사본을 뺀 뒤 연도별 표준 판매 원장 CSV(8개 이하)와 제품 목록 CSV의 내용을 돌려준다. 파일별 판정과 이유, 줄 수, 빠진 달도 함께 준다. 저장하지 않고 DB를 쓰지 않으며 월별로 더하지 않는다. 돌려받은 원장은 기존 `/ingest/transform-preview`·`/ingest/transformations`에, 제품 목록은 기존 `/batches` 등록에 사람이 넣는다.

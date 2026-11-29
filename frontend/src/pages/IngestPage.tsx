@@ -3,7 +3,7 @@ import { BatchSt, Empty, ENTITY_NAME, failure, failureCode, go, Icon, Kpi, Notic
 import IngestAssistPanel, { NormalizedRows } from '../components/IngestAssistPanel';
 import SalesTransformPanel from '../components/SalesTransformPanel';
 import XlsxRangePicker, { isXlsx } from '../components/XlsxRangePicker';
-import { apiClient, DocumentVerdict, sha256Hex } from '../services/api';
+import { apiClient, DocumentVerdict, SalesCollectReply, sha256Hex } from '../services/api';
 import { useProductionStore } from '../store/productionStore';
 import { BatchDetail, BatchSummary, Entity } from '../types/api';
 import { XlsxTableSelection } from '../types/ingestion';
@@ -90,7 +90,13 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   const [ledger, setLedger] = useState<ReceiptPage | null>(null);
   const [ledgerError, setLedgerError] = useState('');
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
-  const [docs, setDocs] = useState<{ total: number; results: DocumentVerdict[]; busy: boolean; filter: string | null } | null>(null);
+  const [docs, setDocs] = useState<{ total: number; results: DocumentVerdict[]; busy: boolean; filter: string | null; files: File[] } | null>(null);
+  // 판매 자료 모으기: 넣은 파일에서 판매 자료만 골라 만든 표준 원장. preset 은 아래 판매 원장 변환 칸에 채워 넣을 파일이다.
+  const [collected, setCollected] = useState<SalesCollectReply | null>(null);
+  const [collecting, setCollecting] = useState(false);
+  const [collectFilter, setCollectFilter] = useState<string | null>(null);
+  const [preset, setPreset] = useState<{ files: File[]; key: number } | null>(null);
+  const salesPanel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   const itemsRef = useRef<Item[]>([]);
@@ -129,14 +135,33 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
     : selectedRow;
 
   async function sortDocuments(files: File[]) {
-    setDocs({ total: files.length, results: [], busy: true, filter: null });
+    setCollected(null);
+    setDocs({ total: files.length, results: [], busy: true, filter: null, files });
     const collected: DocumentVerdict[] = [];
     try {
       for (let i = 0; i < files.length; i += 25) {
         collected.push(...(await apiClient.classifyDocuments(files.slice(i, i + 25))).results);
-        if (alive.current) setDocs({ total: files.length, results: [...collected], busy: i + 25 < files.length, filter: null });
+        if (alive.current) setDocs({ total: files.length, results: [...collected], busy: i + 25 < files.length, filter: null, files });
       }
     } catch (error) { setMessage({ tone: 'bad', text: failure(error) }); if (alive.current) setDocs((d) => (d ? { ...d, busy: false } : d)); }
+  }
+  async function collectSales() {
+    if (!docs || collecting) return;
+    setCollecting(true); setMessage(null); setCollected(null); setCollectFilter(null);
+    try { const reply = await apiClient.collectSales(docs.files); if (alive.current) setCollected(reply); }
+    catch (error) { setMessage({ tone: 'bad', text: failure(error) }); }
+    finally { if (alive.current) setCollecting(false); }
+  }
+  // 모은 결과를 기존 등록 길에 올린다: 제품 목록은 등록 줄에, 원장은 판매 원장 변환 칸에. 등록·승인은 사람이 누른다.
+  async function useCollected() {
+    if (!collected) return;
+    const asFile = (name: string, content: string) => new File(['\ufeff', content], name, { type: 'text/csv' });
+    setPreset({ files: collected.ledgers.map((l) => asFile(l.filename, l.content)), key: Date.now() });
+    setSalesOpen(true);
+    setMessage({ tone: 'ok', text: `원장 ${collected.ledgers.length}개를 아래 "판매 원장으로 월별 수요 만들기"에 넣었습니다.${collected.products ? ' 제품 목록은 등록 순서의 제품 줄에 올렸습니다. 제품을 먼저 승인하세요.' : ''}` });
+    const products = collected.products;
+    if (products && !itemsRef.current.some((i) => i.file.name === products.filename)) await place([asFile(products.filename, products.content)]);
+    salesPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   async function accept(raw: File[]) {
     const files = raw.filter((f) => ACCEPT.test(f.name) && !f.name.startsWith('~$'));
@@ -331,6 +356,27 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
           <strong className="num">{n}<small>개</small></strong><span><i style={{ background: DOC_COLOR[c] }} />{c}</span></button>)}</div>
         <div className="tablewrap scrollbox" style={{ maxHeight: 320 }}><table className="tbl"><thead><tr><th>파일</th><th>분류</th><th>확신</th><th>근거</th></tr></thead>
           <tbody>{docs.results.filter((r) => !docs.filter || r.category === docs.filter).map((r) => <tr key={r.file}><td className="nw">{r.file}</td><td className="nw"><b>{r.category}</b></td><td className="nw">{r.confidence}</td><td className="small muted">{r.reason}</td></tr>)}</tbody></table></div>
+        <div className="actions" style={{ marginTop: 16, justifyContent: 'flex-start' }}>
+          <button type="button" className="btn primary" disabled={docs.busy || collecting} onClick={() => void collectSales()}>{collecting ? '판매 자료를 고르는 중…' : '판매 자료 모으기'}</button>
+          <span className="small muted">넣은 {docs.total}개에서 판매 자료와 제품 목록만 골라, 사본을 빼고 연도별 표준 원장으로 다시 씁니다. 저장하거나 더하지 않습니다.{collecting && ' 200개면 30초쯤 걸립니다.'}</span>
+        </div>
+        {collected && <div style={{ marginTop: 16 }}>
+          <Notice tone={collected.summary.hold_files || !collected.ledgers.length ? 'warn' : 'ok'}>
+            판매 자료 <b>{collected.summary.sales_files}개</b>를 골랐습니다 (사본 {collected.summary.duplicate_files}개 제외, 확인 필요 {collected.summary.hold_files}개). 주문 {num(collected.summary.sales_rows)}줄, {collected.summary.period_from ?? '-'} ~ {collected.summary.period_to ?? '-'},
+            {' '}빠진 달 {collected.summary.missing_months.length ? collected.summary.missing_months.join(', ') : '없음'}. 원장 {collected.ledgers.length}개로 묶었습니다.
+            {' '}제품 목록 {collected.summary.product_files}개에서 제품 {collected.summary.products}개{collected.summary.sold_but_not_listed.length ? `, 판매에는 있는데 목록에 없는 코드 ${collected.summary.sold_but_not_listed.join(', ')}` : ''}.
+          </Notice>
+          <div className="tally" style={{ marginTop: 12 }}>{Object.entries(collected.files.reduce<Record<string, number>>((map, f) => ({ ...map, [f.kind]: (map[f.kind] ?? 0) + 1 }), {})).map(([kind, n]) =>
+            <button key={kind} type="button" className={`count${kind.includes('확인') || kind === '읽지 못함' ? ' warn' : ''}`} aria-pressed={collectFilter === kind} title="누르면 이 판정만 봅니다" onClick={() => setCollectFilter(collectFilter === kind ? null : kind)}>
+              <strong className="num">{n}<small>개</small></strong><span>{kind}</span></button>)}</div>
+          <div className="tablewrap scrollbox" style={{ maxHeight: 280 }}><table className="tbl"><thead><tr><th>파일</th><th>판정</th><th>시트 · 머리글 줄</th><th className="num">줄 수</th><th>이유</th></tr></thead>
+            <tbody>{collected.files.filter((f) => (collectFilter ? f.kind === collectFilter : f.kind !== '쓰지 않음')).map((f) => <tr key={f.file}><td className="nw">{f.file}</td><td className="nw"><b>{f.kind}</b></td><td className="nw">{f.sheet ? `${f.sheet} · ${f.header_row}행` : '-'}</td><td className="num">{f.rows ? num(f.rows) : '-'}</td><td className="small muted" style={{ minWidth: 280 }}>{f.reason}</td></tr>)}</tbody></table></div>
+          <p className="small muted" style={{ marginTop: 8 }}>{collectFilter ? `${collectFilter}만 보는 중입니다.` : '쓰지 않는 파일은 숨겼습니다. 위의 개수를 누르면 볼 수 있습니다.'} 원장: {collected.ledgers.map((l) => `${l.filename} ${num(l.rows)}줄`).join(', ') || '없음'}</p>
+          <div className="actions" style={{ marginTop: 12, justifyContent: 'flex-start' }}>
+            <button type="button" className="btn primary" disabled={!collected.ledgers.length} onClick={() => void useCollected()}>이 자료로 월별 수요 만들기</button>
+            <span className="small muted">원장을 아래 판매 원장 변환 칸에 넣고, 제품 목록을 등록 줄에 올립니다. 등록과 승인은 직접 누릅니다.</span>
+          </div>
+        </div>}
       </div></section>}
 
     <div className="cols c21">
@@ -419,9 +465,9 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
       </div>
     </div>
 
-    <section className="panel"><header><div><h2>판매 원장으로 월별 수요 만들기</h2><p>월별 수요 파일이 없고 주문 단위 판매 원장만 있을 때 씁니다. 변환 결과를 저장하면 승인 전 월별 수요 자료가 만들어집니다.</p></div>
+    <section className="panel" ref={salesPanel}><header><div><h2>판매 원장으로 월별 수요 만들기</h2><p>월별 수요 파일이 없고 주문 단위 판매 원장만 있을 때 씁니다. 변환 결과를 저장하면 승인 전 월별 수요 자료가 만들어집니다.</p></div>
       <button type="button" className="btn" aria-expanded={salesOpen} onClick={() => setSalesOpen(!salesOpen)}>{salesOpen ? '접기' : '열기'}</button></header>
-      {salesOpen && <div className="body legacy"><SalesTransformPanel key={datasetId} canUseMaster={masterReady} disabled={busyAny}
+      {salesOpen && <div className="body legacy"><SalesTransformPanel key={`${datasetId}-${preset?.key ?? 0}`} preset={preset?.files} canUseMaster={masterReady} disabled={busyAny}
         onBatch={(batchId) => { setSelected('monthly_demand'); setReviewBatchId(batchId); setOverrides({}); void finish(); }} /></div>}
     </section>
   </>;

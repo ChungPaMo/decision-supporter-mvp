@@ -180,6 +180,13 @@ class ApiClient {
     return this.request('POST', '/classifications/documents', { formData });
   }
 
+  // 여러 엑셀에서 판매 자료·제품 목록만 골라 표준 원장 CSV로 다시 쓴다. 저장하지 않고 더하지 않는다.
+  async collectSales(files: File[]): Promise<SalesCollectReply> {
+    const formData = new FormData();
+    for (const file of files) formData.append('files', file, file.name);
+    return this.request('POST', '/classifications/sales-ledger', { formData });
+  }
+
   async classifyFile(file: File, includeSamples: boolean, selection?: XlsxTableSelection | null): Promise<ClassificationResult> {
     const formData = new FormData();
     formData.append('file', file); formData.append('sample_row_limit', includeSamples ? '5' : '0');
@@ -418,5 +425,15 @@ export interface DocumentVerdict {
   file: string; category: string; confidence: string; score: number; runner_up: string | null; reason: string; evidence: string[]; readable: boolean;
 }
 export interface DocumentSortReply { module_version: string; categories: string[]; results: DocumentVerdict[] }
+export interface CollectedFile { file: string; kind: string; reason: string; sheet: string | null; header_row: number | null; rows: number; columns: Record<string, { header: string; col: string }>; duplicate_of: string | null; line_made: boolean }
+export interface SalesCollectReply {
+  module_version: string;
+  summary: { files: number; sales_files: number; duplicate_files: number; hold_files: number; product_files: number; other_files: number; unreadable_files: number; sales_rows: number;
+    rows_by_status: Record<string, number>; qty_by_status: Record<string, number>; period_from: string | null; period_to: string | null; missing_months: string[];
+    line_made_files: number; products: number; product_conflicts: string[]; sold_but_not_listed: string[] };
+  files: CollectedFile[];
+  ledgers: Array<{ filename: string; years: string[]; rows: number; bytes: number; content: string }>;
+  products: { filename: string; rows: number; content: string } | null;
+}
 
 export const apiClient = new ApiClient();
