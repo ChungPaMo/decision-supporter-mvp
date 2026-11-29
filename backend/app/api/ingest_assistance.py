@@ -12,6 +12,7 @@ from app.config import Settings, get_settings
 from app.ingest.parsing import MAX_BYTES, FileError
 from app.ingest.profiling import ScopedMaster, parse_analysis_file, profile
 from app.ingest.recommendation import recommend
+from app.ingest.table_mapping_policy import apply_table_policy
 from app.ingest.transformation import MAX_FILES, MAX_TOTAL_BYTES, transform
 from app.ingest.validation import MasterData
 from app.ingest.xlsx_layout import inspect_xlsx
@@ -40,6 +41,11 @@ Config = Annotated[Settings, Depends(get_settings)]
 
 
 def recommend_for_request(settings, provider, parsed, entity, dataset_id, master, overrides, external_review):
+    reply = mapping_evidence(settings, provider, parsed, entity, dataset_id, master, overrides, external_review)
+    return apply_table_policy(parsed, reply, overrides)
+
+
+def mapping_evidence(settings, provider, parsed, entity, dataset_id, master, overrides, external_review):
     if not external_review:
         return recommend(parsed, entity, dataset_id, master, overrides, settings=settings)
 
@@ -47,7 +53,7 @@ def recommend_for_request(settings, provider, parsed, entity, dataset_id, master
 
     baseline = recommend(parsed, entity, dataset_id, master, overrides)
     source = ApprovedSource(dataset_id, parsed.sha256)
-    review = review_fusion(settings, provider, source, True, parsed, baseline, final_mapping=True)
+    review = review_fusion(settings, provider, source, True, parsed, baseline, final_mapping=True, overrides=overrides)
     if review is None:
         status = MappingAIReviewStatus(status='BLOCKED', issue='FUSION_SCOPE_UNAVAILABLE')
         return baseline.model_copy(update={'ai_review': status})

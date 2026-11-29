@@ -37,11 +37,12 @@ interface Props {
   onOverrides: (next: Record<string, string>) => void; useApprovedMaster: boolean; disabled: boolean;
   // 사용자가 고른 XLSX 표 범위. 없으면 파일 전체를 읽는다.
   selection: XlsxTableSelection | null;
+  onSalesTransform?: () => void;
 }
 
 // 등록 전 확인 단계: 컬럼 구조 분석과 매핑 후보(Top-3). 저장하지 않으며, 후보를 자동 적용하지 않는다.
 // 부모가 key 에 파일·유형·데이터셋을 넣어, 그중 하나가 바뀌면 이전 결과를 버린다.
-export default function IngestAssistPanel({ file, entity, overrides, onOverrides, useApprovedMaster, disabled, selection: range }: Props) {
+export default function IngestAssistPanel({ file, entity, overrides, onOverrides, useApprovedMaster, disabled, selection: range, onSalesTransform }: Props) {
   const [profile, setProfile] = useState<ProfileReply | null>(null);
   const [mapping, setMapping] = useState<MappingReply | null>(null);
   const [validation, setValidation] = useState<{ result: ValidationResult; overrides: string } | null>(null);
@@ -97,6 +98,9 @@ export default function IngestAssistPanel({ file, entity, overrides, onOverrides
       {range && <button type="button" className="button" disabled={disabled || !!busy} onClick={() => void validate()}>변환·검증 미리보기</button>}
       {busy && <span className="muted" role="status">{busy === 'external' ? 'AI 근거 검토 중…' : '서버에 요청 중…'}</span>}
     </div>
+    {onSalesTransform && mapping?.sheets.some(sheet => sheet.suggestions.some(column =>
+      column.unresolved_reasons.some(reason => reason.startsWith('TRANSFORM_SALES_LEDGER:')))) &&
+      <button type="button" className="button" disabled={disabled || !!busy} onClick={onSalesTransform}>선택 범위로 판매 원장 변환 검토</button>}
     {canRequestExternal && <p className="muted">합성 파일 검토를 누르면 서버가 승인한 원본에 한해 열 이름과 형식·표 관계를 Solar로 보냅니다.</p>}
     {range && <Notice tone="info">선택한 범위만 분석합니다: {describeSelection(range)}. 열 번호는 원본 기준입니다.</Notice>}
     {!useApprovedMaster && <Notice tone="muted">제품·자재가 아직 승인되지 않아 참조 검증 없이 분석합니다 (참조 검증 미완료).</Notice>}
@@ -126,7 +130,7 @@ export default function IngestAssistPanel({ file, entity, overrides, onOverrides
     {mapping && mapping.sheets.map((sheet) => <div key={`m-${sheet.sheet}`} className="stack">
       <p>{sheet.sheet && <><strong>{sheet.sheet}</strong> · </>}<span className={`badge badge-${sheet.status === 'MAPPED' ? 'ok' : sheet.status === 'HOLD' ? 'warn' : 'muted'}`}>{SHEET_STATUS[sheet.status]}</span></p>
       {sheet.holds.length > 0 && <Notice tone="warn">필수 열이 확정되지 않았습니다: {sheet.holds.join(' · ')}. 아래에서 원본 열을 직접 선택한 뒤 다시 확인하세요.</Notice>}
-      {Object.keys(sheet.existing_mapping).length > 0 && <p className="muted">현재 매핑: {Object.entries(sheet.existing_mapping).map(([field, col]) => `${field} ← ${col}번 열`).join(' · ')}</p>}
+      {Object.keys(sheet.existing_mapping).length > 0 && <p className="muted">기존 규칙의 열 연결 (추천·승인 전): {Object.entries(sheet.existing_mapping).map(([field, col]) => `${field} ← ${col}번 열`).join(' · ')}</p>}
       {sheet.suggestions.length > 0 && <div className="table-scroll"><table>
         <caption>매핑 후보 (최대 3순위) — 순서는 확률이 아니며 검토가 필요합니다</caption>
         <thead><tr><th>원본 열</th><th>후보 표준 필드 · 방식</th><th>근거</th><th>이 열을 사용할 표준 필드</th></tr></thead>

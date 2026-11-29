@@ -95,7 +95,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   const [collected, setCollected] = useState<SalesCollectReply | null>(null);
   const [collecting, setCollecting] = useState(false);
   const [collectFilter, setCollectFilter] = useState<string | null>(null);
-  const [preset, setPreset] = useState<{ files: File[]; key: number } | null>(null);
+  const [preset, setPreset] = useState<{ files: File[]; key: number; range?: XlsxTableSelection } | null>(null);
   const salesPanel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
@@ -428,6 +428,12 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
               {isXlsx(draftItem.file) && <div className="range-slot"><XlsxRangePicker key={draftItem.id} file={draftItem.file} value={draftItem.range} onChange={(range) => patch(draftItem.id, { range, picks: {}, error: '' })} disabled={draftItem.busy || running} /></div>}
               {ASSISTED.includes(current.slot.entity)
                 ? <IngestAssistPanel key={`${datasetId}-${current.slot.key}-${draftItem.id}-${JSON.stringify(draftItem.range)}`} file={draftItem.file} entity={current.slot.entity} selection={draftItem.range}
+                    onSalesTransform={() => {
+                      if (!draftItem.range) return;
+                      setPreset({ files: [draftItem.file], key: Date.now(), range: draftItem.range });
+                      setSalesOpen(true);
+                      salesPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
                     overrides={draftItem.picks} onOverrides={(picks) => patch(draftItem.id, { picks })} useApprovedMaster={masterReady} disabled={draftItem.busy || running} />
                 : <p className="small muted">{current.slot.label}은 열 추천을 지원하지 않습니다. 표준 열 이름 그대로 등록하고, 등록 뒤 검증 결과에서 열을 확인하세요.</p>}
             </div>}
@@ -467,7 +473,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
 
     <section className="panel" ref={salesPanel}><header><div><h2>판매 원장으로 월별 수요 만들기</h2><p>월별 수요 파일이 없고 주문 단위 판매 원장만 있을 때 씁니다. 변환 결과를 저장하면 승인 전 월별 수요 자료가 만들어집니다.</p></div>
       <button type="button" className="btn" aria-expanded={salesOpen} onClick={() => setSalesOpen(!salesOpen)}>{salesOpen ? '접기' : '열기'}</button></header>
-      {salesOpen && <div className="body legacy"><SalesTransformPanel key={`${datasetId}-${preset?.key ?? 0}`} preset={preset?.files} canUseMaster={masterReady} disabled={busyAny}
+      {salesOpen && <div className="body legacy"><SalesTransformPanel key={`${datasetId}-${preset?.key ?? 0}`} preset={preset?.files} initialRange={preset?.range} canUseMaster={masterReady} disabled={busyAny}
         onBatch={(batchId) => { setSelected('monthly_demand'); setReviewBatchId(batchId); setOverrides({}); void finish(); }} /></div>}
     </section>
   </>;

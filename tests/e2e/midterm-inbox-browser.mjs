@@ -117,12 +117,19 @@ try {
     assert.equal(mapping.table_selection.source_sha256, await sha(file));
     assert.equal(mapping.sheets[0].status, 'HOLD');
     if (process.env.MIDTERM_EXPECT_SOLAR === '1') {
-      assert.equal(mapping.ai_review?.status, 'REVIEW', JSON.stringify(mapping.ai_review));
+      assert.ok(['REVIEW', 'HOLD'].includes(mapping.ai_review?.status), JSON.stringify(mapping.ai_review));
       assert.ok(mapping.ai_review.models.length);
       const supported = mapping.sheets[0].suggestions.flatMap(column => column.suggestions
         .filter(candidate => candidate.method === 'EVIDENCE_FUSION_V1' && candidate.evidence.some(reason => reason.startsWith('SOLAR_')))
         .map(candidate => ({ column, candidate })));
-      assert.ok(supported.length, 'No fused recommendation carried Solar evidence');
+      for (const column of mapping.sheets[0].suggestions) {
+        if (/^(Level|Item|ICt|Comp\. Qty \(CUn\)|Object description|Asm)$/.test(column.source_column)) {
+          assert.equal(column.suggestions.length, 0, column.source_column);
+          assert.ok(column.unresolved_reasons.length);
+        }
+      }
+      if (mapping.ai_review.status === 'REVIEW') assert.ok(supported.length, 'No fused recommendation carried Solar evidence');
+      else await expect(assist.getByText(/외부 AI 검토 후에도/)).toBeVisible();
       for (const { column, candidate } of supported) {
         const row = assist.getByRole('row').filter({ has: page.getByLabel(column.source_column + ' 열의 표준 필드', { exact: true }) });
         await expect(row).toContainText('최종 추천');
@@ -199,12 +206,15 @@ try {
 
     const salesFile = path.join(inbox, 'data.xlsx');
     await classify([salesFile]);
+    await place(path.basename(salesFile), 'monthly_demand');
+    await step('월별 수요').click();
+    await range('Report', 5, 6, 9, undefined, 11);
+    const mapped = (await post(button('컬럼 후보 보기', assist), '/ingest/classified-mapping', 200)).mapping;
+    assert.ok(mapped.sheets[0].suggestions.some(column => column.unresolved_reasons.some(reason => reason.startsWith('TRANSFORM_SALES_LEDGER:'))));
+    await button('선택 범위로 판매 원장 변환 검토', assist).click();
     const salesContainer = panel('판매 원장으로 월별 수요 만들기');
-    await button('열기', salesContainer).click();
     const sales = page.getByRole('region', { name: '판매 원장 변환' });
-    await sales.getByLabel('판매 원장 파일 (CSV/XLSX)', { exact: true }).setInputFiles(salesFile);
-    await sales.getByText('1번 파일 data.xlsx — 표 범위 선택 (선택 사항)', { exact: true }).click();
-    await range('Report', 5, 6, 9, sales.getByRole('group', { name: '1번 파일 표 범위 선택' }), 11);
+    await expect(sales.getByText(/선택한 원본과 표 범위를 가져왔습니다/)).toBeVisible();
     for (const [label, value] of Object.entries({ '주문일 열': '수주일자', '제품 코드 열': '품번', '주문번호 열': '수주번호' })) {
       await sales.getByLabel(label, { exact: true }).fill(value);
     }

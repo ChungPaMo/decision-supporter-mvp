@@ -73,13 +73,13 @@ function Review({ preview }: { preview: TransformReply }) {
 
 // 합성 판매 원장 → 월별 수요 변환. CHUNGPAMO_SYNTHETIC_SALES v1.0 (SYNTHETIC_ONLY) 정책만 지원한다.
 // preset: 화면이 미리 채워 주는 원장 파일(판매 자료 모으기 결과). 사람이 정책을 확인하고 미리보기를 눌러야 계산한다.
-export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, preset }: { canUseMaster: boolean; disabled: boolean; onBatch: (batchId: string) => void; preset?: File[] }) {
+export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, preset, initialRange }: { canUseMaster: boolean; disabled: boolean; onBatch: (batchId: string) => void; preset?: File[]; initialRange?: XlsxTableSelection }) {
   const datasetId = useProductionStore((state) => state.datasetId);
   const alive = useRef(true);
   const seq = useRef(0);
   const [files, setFiles] = useState<File[]>(preset ?? []);
   // 파일 순번(0부터) → 사용자가 고른 XLSX 표 범위
-  const [ranges, setRanges] = useState<Record<string, XlsxTableSelection>>({});
+  const [ranges, setRanges] = useState<Record<string, XlsxTableSelection>>(initialRange ? { 0: initialRange } : {});
   const [columns, setColumns] = useState<SalesColumns>(DEFAULT_COLUMNS);
   const [headerOptions, setHeaderOptions] = useState<string[]>([]);
   const [confirmed, setConfirmed] = useState(false);
@@ -142,7 +142,7 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
     <fieldset className="stack" disabled={disabled || busy}><legend>1. 원본 파일 (1~8개, 선택한 순서대로 전송)</legend>
       <label className="field file-field"><span>판매 원장 파일 (CSV/XLSX)</span><input type="file" accept=".csv,.xlsx" multiple
         onChange={(event) => { setFiles(Array.from(event.target.files ?? []).sort((a, b) => a.name.localeCompare(b.name))); setRanges({}); setHeaderOptions([]); invalidate(); }} /></label>
-      {!!preset?.length && files === preset && <Notice tone="ok">판매 자료 모으기에서 만든 원장 {preset.length}개를 넣어 두었습니다. 아래에서 정책을 확인하고 변환 미리보기를 누르세요.</Notice>}
+      {!!preset?.length && files === preset && <Notice tone="ok">{initialRange ? '선택한 원본과 표 범위를 가져왔습니다.' : `판매 자료 모으기에서 만든 원장 ${preset.length}개를 넣어 두었습니다.`} 아래에서 정책을 확인하고 변환 미리보기를 누르세요.</Notice>}
       {files.length > 0 && <p className="muted">선택한 파일 {files.length}개: {files.map((file) => file.name).join(', ')}</p>}
       {files.length > 8 && <Notice tone="bad">파일은 최대 8개입니다.</Notice>}
       {files.slice(0, 8).map((file, index) => isXlsx(file) && <details key={`${file.name}-${file.size}-${file.lastModified}`} className="range-slot" open={!!ranges[String(index)]}>

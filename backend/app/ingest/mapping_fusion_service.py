@@ -1,4 +1,4 @@
-﻿"""Serve read-only mapping candidates without coupling uploads to model or provider state."""
+"""Serve read-only mapping candidates without coupling uploads to model or provider state."""
 from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
@@ -6,6 +6,7 @@ import logging
 from threading import BoundedSemaphore
 
 from app.ingest.parsing import Cell
+from app.ingest.table_mapping_policy import apply_table_policy
 from app.ingest.profiling import profile
 from app.integrations.upstage import ProviderError, check_permission
 from contracts.interfaces.ai_ingestion import AIColumnReview, AIMappingReply
@@ -224,14 +225,16 @@ def external_decisions(settings, provider, source, requested, parsed, baseline, 
     return choose(observed, reference, challenger, claims)[0], runs, None, claims, verdicts
 
 
-def review_fusion(settings, provider, source, requested, parsed, baseline, *, final_mapping=False):
+def review_fusion(settings, provider, source, requested, parsed, baseline, *, final_mapping=False, overrides=None):
     if not eligible(settings, parsed, baseline.dataset_id, baseline.entity):
         return None
     local = local_evidence(settings, parsed, baseline)
     if local is None:
-        return AIMappingReply(baseline=baseline, status='UNAVAILABLE', issue='LOCAL_FUSION_UNAVAILABLE', strategy=METHOD)
+        fallback = baseline if final_mapping else apply_table_policy(parsed, baseline, overrides)
+        return AIMappingReply(baseline=fallback, status='UNAVAILABLE', issue='LOCAL_FUSION_UNAVAILABLE', strategy=METHOD)
     enhanced = as_suggestions(baseline, local.free, local.observed)
-    reply = AIMappingReply(baseline=enhanced, status='DISABLED', issue='FUSION_SOLAR_DISABLED', strategy=METHOD)
+    visible_local = apply_table_policy(parsed, enhanced, overrides)
+    reply = AIMappingReply(baseline=enhanced if final_mapping else visible_local, status='DISABLED', issue='FUSION_SOLAR_DISABLED', strategy=METHOD)
     if not settings.ai_mapping_fusion_solar_enabled:
         return reply
     try:
@@ -265,9 +268,10 @@ def review_fusion(settings, provider, source, requested, parsed, baseline, *, fi
                                        'retry_after_seconds': failure.retry_after, 'run': run})
 
     shadow = as_suggestions(baseline, picks, local.observed, claims=claims, verdicts=verdicts)
-    free = enhanced.sheets[0].suggestions
+    visible = apply_table_policy(parsed, shadow, overrides)
+    free = visible_local.sheets[0].suggestions
     candidates = []
-    for col, local_col, pick in zip(shadow.sheets[0].suggestions, free, picks, strict=True):
+    for col, local_col, pick in zip(visible.sheets[0].suggestions, free, picks, strict=True):
         new = next((s for s in col.suggestions if s.method == METHOD and s.target_field == pick), None)
         baseline_role = next((s.target_field for s in local_col.suggestions if s.method == METHOD), None)
         if new and pick != baseline_role:
@@ -277,12 +281,14 @@ def review_fusion(settings, provider, source, requested, parsed, baseline, *, fi
     def fused_role(column):
         return next((suggestion.target_field for suggestion in column.suggestions if suggestion.method == METHOD), None)
 
-    final = shadow.sheets[0].suggestions
+    final = visible.sheets[0].suggestions
     status = 'REVIEW' if any(fused_role(final[i]) for i in active) else 'HOLD'
     if final_mapping:
         audit = MappingAIReviewStatus(status=status, models=list(dict.fromkeys(run.model for run in runs)),
                                      changed_columns=sum(fused_role(a) != fused_role(b)
                                                          for a, b in zip(free, final, strict=True)))
         reply.baseline = shadow.model_copy(update={'ai_review': audit})
+    else:
+        reply.baseline = visible_local
     return reply.model_copy(update={'status': status if final_mapping else 'REVIEW' if candidates else 'HOLD',
                                    'issue': None, 'sheet': parsed.sheets[0].name, 'columns': candidates, 'run': run})

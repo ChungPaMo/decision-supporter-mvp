@@ -31,7 +31,7 @@ def review_mapping_file(settings, provider, dataset_id, filename, content, selec
         from app.ingest.mapping_fusion_service import review_fusion
 
         source = ApprovedSource(dataset_id, parsed.sha256)
-        if (review := review_fusion(settings, provider, source, requested, parsed, baseline)) is not None:
+        if (review := review_fusion(settings, provider, source, requested, parsed, baseline, overrides=overrides)) is not None:
             return review
     return mapping_review(settings, provider, parsed, baseline, requested=requested, overrides=overrides)
 
