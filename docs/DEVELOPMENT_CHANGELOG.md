@@ -2446,3 +2446,27 @@
 
 **남은 문제와 관련 자료**
 - BOM·재고 XLSX의 선택 범위 추천을 검증 환경에서만 활성화한다. 운영 전 기업 양식과 조직 권한 검증이 필요하다. [검증·복원·롤백 절차](MAPPING_MVP_INTEGRATION_20261129.md)
+
+### 2026-11-29 — 중간평가 전체 MVP 시연 검증
+
+- Git 시작점은 `5d47dd9568682f98de79cc69be54c573f2a43b45`이며 `main`과 `origin/main`이 일치했다. 이 검증에 따른 변경은 같은 날짜의 전체 서비스 실행 가이드 작업과 함께 반영한다.
+- 새 시연 실행기에 루프백 전용 임시 PostgreSQL 16.6, Alembic 0010, React·FastAPI, 동결 로컬 AI 가중치 검증 및 Edge 캡처를 연결했다. 자동 검증과 팀원 수동 실행을 지원한다.
+- What-if 화면의 발주 선택을 현재 원장에서 저장된 부모의 `input_snapshot.scheduled_receipts`로 옮겼다. 실제 취소 개정 승인 후에도 부모 잔량을 기준으로 5,000kg과 0kg 조건 변경·저장을 각각 검증했다. 연결되지 않은 공급과 입고가 없는 경우의 안내를 구분했다.
+- Edge 11단계와 캡처 13장, 비DB 1,432통과·0실패·69건너뜀, OpenAPI·Schema·TypeScript·Vite 통과다. 별도 전용 회귀 SQL은 롤백 후 63개 테이블 지문이 일치했다. 개발 DB는 사용하지 않았다.
+- 시연은 합성 데이터에서 AI 플래그를 활성화하고 실제 Solar 호출을 껐다. 일반 BOM·재고 XLSX 선택 범위는 추천용으로 유지하고, 판매 변환의 선택 범위 저장을 확인했다. [시연 설치·흐름·캡처](MIDTERM_DEMO_READINESS_20261129.md)
+
+### 2026-11-29 — 중간평가 전체 서비스 실행 가이드
+
+**Git**
+- 시작 Commit `5d47dd9568682f98de79cc69be54c573f2a43b45`, 브랜치 `main`. 검증한 변경 8개를 `fix: finalize midterm MVP demo and run guide`로 반영한다.
+
+**작업 목적과 구현**
+- 팀원이 Windows PowerShell에서 설치부터 실제 시연까지 순서대로 실행할 수 있도록 루트에 Quick Start와 최초 설치·일상 기동을 정리했다. 기존 스크립트를 재사용하고 임시 시연 DB와 데이터를 보존하는 개발 실행의 종료 방법을 명시했다.
+
+**검증 결과**
+- 새 로컬 체크아웃에서 Git clone/fetch/ff-only, `bootstrap.ps1`, 기본·AI CPU 의존성의 `pip check`, Git 제외 `.env` 생성, 모델 두 종의 SHA-256 및 로드를 확인했다. 같은 체크아웃에서 DB 비활성 상태로 `backend.ps1`와 `frontend.ps1`를 켜 각각 HTTP 200을 확인했다.
+- 기존 프론트 의존성의 npm 감사 결과는 Vite 높음 1건, esbuild 보통 1건이다. 설치는 성공했고 이번 시연 변경에는 의존성 업데이트가 없다.
+- 별도의 PostgreSQL 16.6·Alembic 0010에서 `--serve`로 React 200, FastAPI `ok`, 데이터셋 `ACTIVE`를 확인했다. Ctrl+C 종료 로그로 임시 컨테이너와 tmpfs 정리를 확인했다. 기존 개발·회귀 DB에는 연결하지 않았다.
+
+**관련 자료**
+- [루트 실행 가이드](../RUN_GUIDE.md) · [전체 Edge 검증과 캡처](MIDTERM_DEMO_READINESS_20261129.md)

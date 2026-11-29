@@ -4,7 +4,7 @@ import { demandOf, groupIssues, loadGrid, Names, planMonths, planProducts, PlanR
 import { HeatLegend, LoadMap, Num, ShortLegend, ShortMap } from '../app/widgets';
 import { apiClient } from '../services/api';
 import { ForecastExecution, ForecastExecutionSummary } from '../types/engine';
-import { PlanExecutionDetail, ReceiptPage } from '../types/modules';
+import { PlanExecutionDetail } from '../types/modules';
 
 const short = (label: string) => label.split(' ')[0];
 const basis = (label: string) => label.replace(/^\S+\s*/, '').replace(/[()]/g, '');
@@ -51,8 +51,6 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
   const [span, setSpan] = useState(0);                                       // 0 = 예측이 덮는 마지막 달까지
   const [draft, setDraft] = useState<PlanResult | null>(null);              // 저장하지 않은 미리보기
   const [receipts, setReceipts] = useState<Record<string, string>>({});     // receipt_key → 바꿀 입고 수량
-  const [ledger, setLedger] = useState<ReceiptPage | null>(null);
-  const [ledgerError, setLedgerError] = useState('');
   const [altKey, setAltKey] = useState('');                                  // 지금 보고 있는 "바꾼 결과"를 만든 조건
   const [savedAlt, setSavedAlt] = useState('');                              // 그 조건으로 저장한 계획 실행
 
@@ -136,15 +134,7 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
     finally { setBusy(false); }
   }
   const resetWhatIf = () => { setMultiplier(1); setOvertime({}); setReceipts({}); setAlt(null); setShowAlt(false); setAltKey(''); setSavedAlt(''); };
-  // 원래 계획의 기준일까지 승인된 예정 입고. 발주별 입고 수량을 바꿔 볼 때 쓴다.
-  useEffect(() => {
-    setLedger(null); setLedgerError('');
-    if (!execution) return;
-    let live = true;
-    void apiClient.scheduledReceipts(execution.as_of_date).then((page) => { if (live) setLedger(page); }).catch((e) => { if (live) setLedgerError(failure(e)); });
-    return () => { live = false; };
-  }, [execution?.execution_id]);
-  const openReceipts = ledger?.source_state === 'AVAILABLE' ? ledger.items.filter((r) => r.state === 'OPEN' || r.state === 'PARTIALLY_RECEIVED') : [];
+  const openReceipts = execution?.input_snapshot?.scheduled_receipts;
 
   const baseResult = execution?.result_snapshot ?? draft;
   const result = showAlt && alt ? alt : baseResult;
@@ -243,13 +233,12 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
                 <span className="small muted" style={{ flex: '2 1 150px' }}>부하 지도의 칸을 누르면 그 설비·달의 잔업 한도를 이 값으로 바꿉니다. 원래 잔업 한도에 더하는 것이 아니라 대신합니다.</span></div>
               {Object.keys(overtime).length > 0 && <div className="chips">{Object.entries(overtime).map(([k, v]) => <button key={k} type="button" className="chip" title="눌러서 빼기" onClick={() => { const next = { ...overtime }; delete next[k]; setOvertime(next); }}>{names[k.split('.')[1]] ?? k.split('.')[1]} {shortMonth(k.split('.')[2])} 잔업 한도 {v}h<Icon name="x" /></button>)}</div>}
               <h3>발주별 입고 수량</h3>
-              {ledgerError ? <Notice tone="bad">{ledgerError}</Notice> : !execution ? null : !ledger ? <p className="small muted">예정 입고를 읽는 중…</p>
-                : ledger.source_state === 'UNAVAILABLE' ? <p className="small muted">예정 입고 원장이 아직 연결되지 않았습니다 ({ledger.reason_code}).</p>
-                : openReceipts.length === 0 ? <p className="small muted">{monthLabel(ledger.as_of_date.slice(0, 7))} 말까지 승인된 예정 입고 중 아직 들어올 발주가 없습니다. "자료 넣기"에서 예정 입고 파일을 승인하면 여기서 발주별 수량을 바꿔 볼 수 있습니다.</p>
+              {!execution ? null : openReceipts == null ? <p className="small muted">저장 시점의 입고 자료를 확인할 수 없습니다.</p>
+                : openReceipts.length === 0 ? <p className="small muted">원래 계획에 반영된 미입고 발주가 없습니다.</p>
                 : <><div className="tablewrap scrollbox" style={{ maxHeight: 220 }}><table className="tbl tight"><thead><tr><th>발주</th><th>자재</th><th>입고 예정</th><th className="r">남은 수량</th><th className="r">바꿀 수량</th></tr></thead>
-                    <tbody>{openReceipts.map((r) => <tr key={r.receipt_key}><td className="small nw">{r.receipt_key}</td><td className="small">{names[r.material_id] ?? r.material_id}</td><td className="small nw">{r.expected_date}</td><td className="r num small">{num(r.open_qty, 3)} {r.unit}</td>
-                      <td className="r"><input type="number" min="0" step="any" style={{ width: 96 }} aria-label={`${r.receipt_key} 바꿀 입고 수량`} placeholder={String(Number(r.open_qty))} value={receipts[r.receipt_key] ?? ''} onChange={(e) => { const next = { ...receipts }; if (e.target.value === '') delete next[r.receipt_key]; else next[r.receipt_key] = e.target.value; setReceipts(next); }} /></td></tr>)}</tbody></table></div>
-                  <p className="small muted">비워 두면 원래 수량 그대로입니다. 0을 넣으면 그 발주가 들어오지 않는 것으로 계산합니다. 원래 계획을 만들 때 쓰이지 않은 발주는 서버가 거절합니다.</p></>}
+                    <tbody>{openReceipts.map((r) => <tr key={r.po_id}><td className="small nw">{r.po_id}</td><td className="small">{names[r.material_id] ?? r.material_id}</td><td className="small nw">{r.expected_date}</td><td className="r num small">{num(r.open_qty, 3)} {r.unit}</td>
+                      <td className="r"><input type="number" min="0" step="any" style={{ width: 96 }} aria-label={`${r.po_id} 바꿀 입고 수량`} placeholder={String(Number(r.open_qty))} value={receipts[r.po_id] ?? ''} onChange={(e) => { const next = { ...receipts }; if (e.target.value === '') delete next[r.po_id]; else next[r.po_id] = e.target.value; setReceipts(next); }} /></td></tr>)}</tbody></table></div>
+                  <p className="small muted">원래 계획이 쓴 입고만 표시합니다. 비워 두면 원래 수량이며, 0이면 입고되지 않는 것으로 계산합니다.</p></>}
               <div className="actions"><button type="button" className="btn primary lg" disabled={busy || !execution || !Object.keys(overrides).length} onClick={() => void recalc()}><Icon name="refresh" />{busy ? '계산 중…' : '이 조건으로 다시 계산'}</button>
                 {alt && <button type="button" className="btn" disabled={busy || !!savedAlt || altKey !== overridesKey} title={altKey !== overridesKey ? '조건이 바뀌었습니다. 다시 계산한 뒤 저장하세요.' : undefined} onClick={() => void saveAlt()}>{savedAlt ? '저장됨' : '바꾼 결과 저장'}</button>}
                 {savedAlt && <button type="button" className="btn" onClick={() => go('history', { kind: 'plan', x: savedAlt })}>기록에서 보기</button>}

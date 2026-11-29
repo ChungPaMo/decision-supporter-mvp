@@ -29,7 +29,8 @@ export type PlanExecutionSummary = {
 };
 // 저장된 입력. What-if 는 부모의 command 를 그대로 복사해 보낸다 (결과 표에서 다시 추정하지 않는다).
 export type PlanStoredCommand = { forecast_execution_id: string; product_ids: string[]; target_month: string; horizon_months?: number; as_of_date: string; scenario?: 'BASE' | 'WHAT_IF'; base_plan_execution_id?: string | null; overrides?: Record<string, string> };
-export type PlanExecutionDetail = PlanExecutionSummary & { result_snapshot: PlanningReply['result']; decisions: PlanDecisionEvent[]; input_snapshot?: { command?: PlanStoredCommand } & Record<string, unknown> };
+export type PlanScheduledReceipt = { po_id: string; material_id: string; open_qty: string; unit: string; expected_date: string; batch_id: string; supplier_id?: string | null };
+export type PlanExecutionDetail = PlanExecutionSummary & { result_snapshot: PlanningReply['result']; decisions: PlanDecisionEvent[]; input_snapshot?: { command?: PlanStoredCommand; scheduled_receipts?: PlanScheduledReceipt[] | null } & Record<string, unknown> };
 export type PlanExecutionReply = { execution: PlanExecutionDetail; reused: boolean };
 export type PlanExecutionCommand = { forecast_execution_id: string; product_ids: string[]; target_month: string; horizon_months: number; as_of_date: string } & ({ scenario: 'BASE' } | { scenario: 'WHAT_IF'; base_plan_execution_id: string; overrides: Record<string, string> });
 // contracts/interfaces/receipts.py — 승인된 예정 입고 원장
