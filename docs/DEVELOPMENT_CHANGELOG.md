@@ -2632,3 +2632,28 @@
 
 **관련 자료**
 - [최종 통합](MAPPING_FULL_PIPELINE_INTEGRATION.md) · [실행 안내](../RUN_GUIDE.md)
+
+### 2026-11-29 — 원본 XLSX와 DB 스키마 적합성 검토
+
+**Git**
+- 시작 Commit: 02c208b
+- 완료 Commit 조회: `git log main -1 --format=%H --fixed-strings --grep='docs: assess schema fit against original manufacturing workbooks'`
+- 브랜치: main
+
+**작업 목적**
+- 기존 비매핑 사유와 업무 원천 정보 보존 요건 구분.
+
+**구현 내용**
+- 원본 유형·템플릿별 수치, 필드·테이블 대조, API·엔진 영향과 확장 우선순위를 분석 문서에 기록.
+
+**검증 결과**
+- Windows, 2026-11-29. Git blob 200개 일치. 기준 시트 422표·3,605열에서 직접 283·변환 239·비매핑 3,040·확인 43 재집계. 마이그레이션·등록 계약·예측 조회·계획 엔진 정적 대조.
+
+**기술적 결정**
+- 원천 사실과 월별 승인 집계를 구분하고 기존 스키마와 계약 유지.
+
+**남은 문제**
+- 수주/출하, 창고 범위, BOM 기준량, 능력 시간 기준과 실적 단위를 기업에 확인해야 한다. 실DB·서비스 재실행은 이번 분석 범위 밖.
+
+**관련 자료**
+- [업무별 결정표와 템플릿 근거](ORIGINAL_CORPUS_SCHEMA_REVIEW.md)
