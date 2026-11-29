@@ -140,7 +140,7 @@ try {
     expect(classifications.map((x) => x.status)).toEqual(Array(10).fill(200));
     for (const file of uploads) await placeMissing(file.name, file.slot);
     await picture('01-classification');
-    await button(/문제없는 .*개 모두 승인/).click();
+    await button(/문제없는 항목 모두 승인/).click();
     await page.getByText('자료가 모두 준비됐습니다.', { exact: true }).waitFor({ timeout: 80000 });
     const results = (await read('/batches')).items;
     expect(results).toHaveLength(10);

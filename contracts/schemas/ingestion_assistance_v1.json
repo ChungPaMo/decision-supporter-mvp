@@ -360,6 +360,14 @@
                 }
               ],
               "default": null
+            },
+            "target_fields": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "description": "Registration fields and whether a source is required.",
+              "title": "Target Fields",
+              "type": "object"
             }
           },
           "required": [
@@ -940,6 +948,14 @@
             }
           ],
           "default": null
+        },
+        "target_fields": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Registration fields and whether a source is required.",
+          "title": "Target Fields",
+          "type": "object"
         }
       },
       "required": [
@@ -3290,6 +3306,24 @@
           ],
           "default": null,
           "title": "Table Candidates"
+        },
+        "table_candidates_by_sheet": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "$ref": "#/$defs/XlsxTableSelection"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Table Candidates By Sheet"
         },
         "window": {
           "anyOf": [

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     ai_external_data_allowed: bool = False
     # The deployment operator must attest that every listed source is synthetic.
     ai_external_synthetic_sources: dict[DatasetId, frozenset[Sha256]] = Field(default_factory=dict)
+    ai_upload_workspace_synthetic_hashes: frozenset[Sha256] = Field(default_factory=frozenset)
     ai_mapping_enabled: bool = False
     ai_mapping_fusion_enabled: bool = False
     ai_mapping_fusion_datasets: frozenset[DatasetId] = Field(default_factory=frozenset)

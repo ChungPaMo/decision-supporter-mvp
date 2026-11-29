@@ -7,7 +7,7 @@ from app.errors import ApiError,ErrorCode
 from contracts.interfaces.dataset import LEGACY_DATASET,DatasetDetail
 
 from .dataset_schema_v1 import ROOT_TABLES, schema_for as _schema_for
-from .dataset_schema_v3 import provision_schema
+from .dataset_schema_v4 import provision_schema
 
 
 def check_id(value):

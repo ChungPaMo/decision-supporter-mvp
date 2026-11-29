@@ -11,7 +11,7 @@ from openpyxl import Workbook
 from app.api.ingest_ai import get_upstage_client
 from app.config import Settings, get_settings
 from app.ingest.ai_documents import ExtractionEvidence, extract_document
-from app.integrations.upstage import ApprovedSource, ProviderError, UpstageClient
+from app.integrations.upstage import ApprovedSource, ProviderError, UpstageClient, check_permission
 from app.main import app
 from contracts.mapping_review import decode_mapping
 from export_contract_schema import AI_INGESTION_OUT, build_ai_ingestion
@@ -444,3 +444,19 @@ def test_default_flags_and_generated_review_contract():
         component = route['requestBody']['content']['multipart/form-data']['schema']['$ref'].split('/')[-1]
         assert spec['components']['schemas'][component]['properties']['external_review']['default'] is False
         assert route['responses']['200']['content']['application/json']['schema']['$ref'].endswith('/' + model)
+
+
+def test_new_upload_scope_requires_explicit_synthetic_chat_attestation(config):
+    workspace = ApprovedSource('UPLOAD-' + 'A' * 32, source(CSV).source_sha256)
+    with pytest.raises(ProviderError, match='SOURCE_NOT_APPROVED'):
+        check_permission(config, 'chat', workspace, requested=True)
+    config.ai_upload_workspace_synthetic_hashes = frozenset({workspace.source_sha256})
+    assert check_permission(config, 'chat', workspace, requested=True) == KEY
+    for capability, item, consent, expected in (
+        ('embedding', workspace, True, 'SOURCE_NOT_APPROVED'),
+        ('chat', ApprovedSource(workspace.dataset_id, '0' * 64), True, 'SOURCE_NOT_APPROVED'),
+        ('chat', workspace, False, 'EXTERNAL_TRANSFER_NOT_APPROVED'),
+        ('chat', ApprovedSource('TISSUE-LEGACY', workspace.source_sha256), True, 'SOURCE_NOT_APPROVED'),
+    ):
+        with pytest.raises(ProviderError, match=expected):
+            check_permission(config, capability, item, requested=consent)

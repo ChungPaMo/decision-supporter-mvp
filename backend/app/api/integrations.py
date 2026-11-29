@@ -1,10 +1,11 @@
-from fastapi import APIRouter, File, Form, Request, UploadFile, Depends
+from fastapi import APIRouter, File, Form, Request, UploadFile, Depends, Query
 from app.api.datasets import dataset_context
 from pydantic import ValidationError
 from fastapi.responses import JSONResponse
 
 from app.errors import ERROR_RESPONSES
 from app.integrations import modules
+from app.integrations.input_readiness import InputReadiness, inspect_inputs
 from app.integrations import planning as plan_adapter
 from app.errors import ApiError, ErrorCode, ErrorResponse
 from contracts.interfaces.modules import ClassificationInput, ClassificationOutput, PlanCommand, PlanningReply
@@ -68,6 +69,13 @@ def plan_reply(body):
     reply = plan_adapter.execute(body, provider_factory=factory)
     status = {'INPUT_INVALID': 422, 'UNSUPPORTED': 422, 'FAILED': 500}.get(reply.result.status, 200)
     return JSONResponse(status_code=status, content=reply.model_dump(mode='json'))
+
+
+@router.get('/planning-inputs/readiness', response_model=InputReadiness,
+            summary='Approved demand and planning inputs with linked external source evidence')
+def planning_input_readiness(dataset_id: str = Depends(dataset_context),
+                             minimum_history_months: int = Query(12, ge=1, le=120)):
+    return inspect_inputs(dataset_id, minimum_history_months)
 
 
 @router.post('/planning-inputs/preview', response_model=PlanningInputDiagnostics,

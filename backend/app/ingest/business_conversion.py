@@ -5,34 +5,19 @@ from fractions import Fraction
 import re
 
 from app.ingest.business_tables import business_table
-from app.ingest.mapping import MappingHold, map_sheet, norm_header
+from app.ingest.mapping import ABSOLUTE_COLUMN, MappingHold, excluded_columns, map_sheet, norm_header
 from app.ingest.parsing import Cell, HeaderCol, col_letter
+from app.ingest.source_metadata import table_metadata
 from app.ingest.validation import normalize_unit, parse_qty
-from app.ingest.xlsx_layout import workbook_layout
 
 
-def block_metadata(data, selection):
-    """Read only adjacent key/value rows of this block; never borrow the previous block's header."""
-    accepted = {'Material', '모품목', 'Base Qty (EA)', '기준수량'}
-    found = {}
-    with workbook_layout(data) as book:
-        sheet = book[selection.sheet]
-        for index in range(selection.header_row - 1, max(0, selection.header_row - 7), -1):
-            row = [sheet.cell(index, col).value for col in range(selection.first_col, selection.last_col + 1)]
-            if not any(value is not None for value in row):
-                continue
-            pairs = {}
-            for i, value in enumerate(row):
-                if isinstance(value, str):
-                    key, sep, tail = value.partition(':')
-                    if key.strip() in accepted:
-                        raw = tail.strip() if sep else (row[i + 1] if i + 1 < len(row) else None)
-                        if raw is not None and not str(raw).startswith('='):
-                            pairs[key.strip()] = str(raw).strip()
-            if not pairs:
-                break
-            found.update(pairs)
-    return found
+def master_item(master, code):
+    if not master or not code:
+        return None
+    product, material = master.products.get(code), master.materials.get(code)
+    if bool(product) == bool(material):
+        return None
+    return ('PRODUCT', product) if product else ('MATERIAL', material)
 
 
 def standard_quantity(amount, unit, target):
@@ -58,6 +43,11 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
         return sheet, mapping
     kind = route[0]
     positions = {key: idx for idx, key in enumerate(names)}
+    excluded = excluded_columns(overrides)
+    if excluded:
+        indices = {index for index, header in enumerate(sheet.header) if col_letter(header.col) in excluded}
+        sheet = replace(sheet, rows=[replace(row, cells=[Cell(None, 'empty') if index in indices else cell
+            for index, cell in enumerate(row.cells)]) for row in sheet.rows])
     reasons = {}
     if len(set(filter(None, names))) != sum(bool(name) for name in names):
         mapping = map_sheet(sheet, overrides, entity)
@@ -74,7 +64,7 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
     elif kind == 'flat_bom':
         source_fields = {'product_id': 'upperpartid', 'component_id': 'lowerpartid', 'qty_per': 'quantity'}
     elif kind == 'hierarchy':
-        source_fields = {'component_id': 'componentnumber', 'unit': 'un'}
+        source_fields = {'component_id': 'componentnumber', 'unit': 'un', 'qty_per': 'compqty', 'line_no': 'item'}
     elif kind == 'block_bom':
         source_fields = {'component_id': next(k for k in ('자품번', '자품목코드', '품목번호') if k in positions),
                          'unit': '단위', 'line_no': 'no',
@@ -85,20 +75,50 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
             source_fields['unit'] = '단위'
     elif kind == 'physical':
         source_fields = {'item_id': 'part', 'on_hand_qty': 'physicalinventory'}
-    metadata = block_metadata(data, parsed.table_selection) if kind in ('hierarchy', 'block_bom') else {}
-    parent = metadata.get('모품목') or metadata.get('Material')
+    metadata, metadata_sources, metadata_conflicts = {}, {}, []
+    if kind in ('hierarchy', 'block_bom', 'balance', 'physical'):
+        metadata, metadata_sources, metadata_conflicts = table_metadata(data, parsed.table_selection)
+        if metadata_conflicts:
+            reasons['SOURCE_METADATA_CONFLICT'] = '표와 연결된 원본 메타데이터의 값이 서로 다릅니다.'
+    parent = metadata.get('Material')
     basis = metadata.get('기준수량') or metadata.get('Base Qty (EA)', '')
     base = re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)\s*(\S*)', basis)
     base_qty = base.group(1) if base and Decimal(base.group(1)) > 0 else None
-    base_unit = normalize_unit(base.group(2) or ('EA' if 'Base Qty (EA)' in metadata else '')) if base else None
+    base_unit = normalize_unit(base.group(2) or metadata.get('기준 단위')
+                               or ('EA' if 'Base Qty (EA)' in metadata else '')) if base else None
+    if metadata.get('기준수량') and metadata.get('Base Qty (EA)'):
+        ea = metadata['Base Qty (EA)']
+        if not base_qty or base_unit != 'EA' or not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', ea) or Decimal(ea) != Decimal(base_qty):
+            reasons['BOM_BASIS_CONFLICT'] = '같은 표의 기준수량·단위 정보가 서로 다릅니다.'
     virtual = {}
-    if kind == 'block_bom':
-        existing = map_sheet(sheet, overrides, entity).fields
-        for field, content in [('product_id', parent), ('base_qty', base_qty)]:
-            if content and field not in existing and field not in (overrides or {}):
-                virtual[field] = content
+    explicit = {}
+    if kind in ('block_bom', 'hierarchy'):
+        explicit = {'product_id': parent, 'base_qty': base_qty,
+                    **{field: metadata.get(label) for label, field in (
+                        ('BOM ID', 'bom_id'), ('BOM Version', 'bom_version'), ('Valid From', 'valid_from'),
+                        ('Valid To', 'valid_to'), ('BOM Status', 'status'), ('Is Active', 'is_active'))}}
         if parent and master and parent in master.products and base_unit != master.products[parent].base_unit:
             reasons['BOM_PARENT_UNIT'] = '기준 생산량의 단위와 승인된 모품목 단위가 일치하지 않습니다.'
+    elif kind in ('balance', 'physical'):
+        explicit['as_of_date'] = metadata.get('as_of_date')
+        if '단위' not in positions and 'unit' not in positions:
+            explicit['unit'] = normalize_unit(metadata.get('stock_unit', ''))
+    if explicit:
+        existing = map_sheet(sheet, overrides, entity).fields
+        virtual = {field: value for field, value in explicit.items()
+                   if value and field not in existing and field not in (overrides or {})}
+    item_type = 'component_type' if kind in ('block_bom', 'hierarchy', 'flat_bom') else 'item_type'
+    original_fields = map_sheet(sheet, overrides, entity).fields
+    existing_type = original_fields.get(item_type)
+    allocation = original_fields.get('allocated_qty') if entity == 'inventory' else None
+    allocation_index = next((i for i, header in enumerate(sheet.header) if allocation
+                             and header.col == allocation.col and (allocation.method == 'USER_OVERRIDE'
+                             or names[i] in {'allocatedqty', 'allocated', '할당재고', '할당수량', '할당량'})), None)
+    id_field = 'component_id' if item_type == 'component_type' else 'item_id'
+    explicit_overrides = overrides or {}
+    can_derive_type = kind in ('block_bom', 'hierarchy', 'flat_bom', 'balance', 'physical') and not existing_type and not (
+        {item_type, id_field} & explicit_overrides.keys())
+    role_evidence = {}
     stack = {}
     for row in sheet.rows:
         def cell(*keys):
@@ -139,14 +159,17 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
                 reasons['BOM_SOURCE_INCOMPLETE'] = '부모·자식, 양수 소요량 또는 구성품 단위를 확인하세요.'
             line.update(parent=ancestor, component=child, level=level, qty_per=raw_qty, unit=unit,
                         base_qty=base_qty if level == 1 else None, base_unit=base_unit if level == 1 else None)
-            if master and child in master.materials:
-                target = master.materials[child].base_unit
+            matched_item = master_item(master, child)
+            if matched_item:
+                role_evidence[row.row] = matched_item[0]
+                line['component_type'] = matched_item[0]
+                target = matched_item[1].base_unit
                 standard = standard_quantity(raw_qty, unit, target)
                 if standard is None:
                     reasons['BOM_UNIT_INCOMPATIBLE'] = '원본 단위에서 승인 마스터 단위로의 환산 근거가 없습니다.'
                 else:
                     line.update(standard_qty=standard, standard_unit=target)
-                    if kind == 'block_bom' and not {'unit', 'qty_per'}.intersection(overrides or {}):
+                    if kind in ('block_bom', 'hierarchy') and not {'unit', 'qty_per', 'component_id'}.intersection(explicit_overrides):
                         cells = list(row.cells)
                         cells[positions[source_fields['unit']]] = Cell(target, 'text')
                         cells[positions[source_fields['qty_per']]] = Cell(format(standard, 'f'), 'number')
@@ -169,29 +192,34 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
                     loss_key = next(k for k in ('loss율', '손실률', '로스율') if k in positions)
                     source_fields['scrap_rate'] = loss_key
                     if not overrides or 'scrap_rate' not in overrides or overrides['scrap_rate'] in (
-                        sheet.header[positions[loss_key]].name, col_letter(sheet.header[positions[loss_key]].col)
+                        sheet.header[positions[loss_key]].name, col_letter(sheet.header[positions[loss_key]].col),
+                        ABSOLUTE_COLUMN + col_letter(sheet.header[positions[loss_key]].col)
                     ):
                         cells = list(row.cells)
                         cells[positions[loss_key]] = Cell(format(line['scrap_rate'], 'f'), 'number')
                         row = replace(row, cells=cells)
             if not base_qty or not base_unit:
                 reasons['BOM_BASIS_UNKNOWN'] = '부모 기준 생산량과 기준 단위를 확인하세요.'
-            # These source formats lack governed release fields. Keep the derived edge out of the plan.
-            if kind == 'hierarchy':
-                reasons['BOM_CATEGORY_UNCONFIRMED'] = 'ERP 품목 범주와 승인된 구성품 유형의 관계 확인이 필요합니다.'
         elif kind in ('balance', 'physical'):
             actual = qty('재고수량', 'physicalinventory')
-            line.update(item=value('품번','part'), on_hand_qty=actual, warehouse=value('창고'),
-                        unit=normalize_unit(value('단위') or ''))
+            item_code = value('품번', 'part')
+            matched_item = master_item(master, item_code)
+            if matched_item:
+                role_evidence[row.row] = matched_item[0]
+                line['item_type'] = matched_item[0]
+            line.update(item=item_code, on_hand_qty=actual, warehouse=value('창고'),
+                        unit=normalize_unit(value('단위', 'unit') or metadata.get('stock_unit', '')))
             if kind == 'balance':
                 amounts = [qty(col) for col in ('기초수량', '입고수량', '출고수량')]
                 if None in amounts or actual is None or actual < 0 or amounts[0] + amounts[1] - amounts[2] != actual:
                     reasons['STOCK_RECONCILIATION'] = f'{row.row}행의 기초+입고−출고와 비음수 기말 수량을 대조하세요.'
             else:
                 line['reserved_source'] = qty('reservedstock')
-            if kind == 'balance' and value('창고') not in ('전사합계', '전체창고합계'):
-                reasons['STOCK_SCOPE_UNKNOWN'] = '창고별 수량입니다. 동일 기준일의 전체 창고 포함 범위를 확인하세요.'
-            if 'allocatedqty' not in positions and '할당재고' not in positions:
+            if (value('창고') not in ('전사합계', '전체창고합계') and
+                    (kind == 'balance' or metadata.get('snapshot_scope') not in ('전사합계', '전체창고합계', 'COMPANY_TOTAL'))):
+                reasons['STOCK_SCOPE_UNKNOWN'] = '동일 기준일의 전체 창고 포함 범위를 원본에서 확인해야 합니다.'
+            allocated = parse_qty(row.cells[allocation_index], 6)[0] if allocation_index is not None else None
+            if allocated is None or allocated < 0:
                 reasons['STOCK_ALLOCATION_UNKNOWN'] = '할당 재고의 정의와 수량이 필요합니다. 미확인 예약량을 0으로 간주하지 않습니다.'
         else:
             reasons['SALES_TRANSFORM_REQUIRED'] = '수주를 직접 월수요로 등록할 수 없습니다. 판매 원장 변환에서 거래 상태·단위·집계 기준을 확인하세요.'
@@ -202,16 +230,45 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
             examples.append({k: format(v, 'f') if isinstance(v, Decimal) else v for k, v in line.items()})
     if kind == 'mixed' and not included:
         reasons['NO_MATCHING_ITEMS'] = '선택한 계정에 해당하는 원본 행이 없습니다.'
+    derived_type = len(role_evidence) == len(included) and bool(included) and can_derive_type
+    if kind == 'hierarchy' and not derived_type and not existing_type:
+        reasons['BOM_CATEGORY_UNCONFIRMED'] = '구성품 유형은 승인 제품·자재 코드 중 한 유형과만 일치해야 합니다.'
+    if derived_type:
+        included = [replace(row, cells=[*row.cells, Cell(role_evidence[row.row], 'text')]) for row in included]
     appended = [HeaderCol(sheet.header[-1].col + i, field) for i, field in enumerate(virtual, 1)]
+    if derived_type:
+        appended.append(HeaderCol(sheet.header[-1].col + len(appended) + 1, item_type))
     selected = replace(sheet, rows=included, header=[*sheet.header, *appended], width=sheet.width + len(appended))
-    defaults = {field: col_letter(sheet.header[positions[key]].col) for field, key in source_fields.items()}
+    manual_columns = {item.col: field for field, item in map_sheet(sheet, overrides, entity).fields.items()
+                      if item.method == 'USER_OVERRIDE'} if overrides else {}
+    defaults = {}
+    for field, key in source_fields.items():
+        column = sheet.header[positions[key]].col
+        if manual_columns.get(column, field) == field and col_letter(column) not in excluded:
+            defaults[field] = col_letter(column)
     mapping = map_sheet(selected, {**defaults, **(overrides or {})}, entity)
     for field in defaults.keys() - (overrides or {}).keys():
         if field in mapping.fields:
             mapping.fields[field].method = 'ALIAS_STRONG'
+    duplicate_rows = []
+    if kind == 'mixed' and mapping.status == 'MAPPED':
+        positions = [field.col - selected.header[0].col for field in mapping.fields.values()]
+        seen = {}
+        unique = []
+        for row in selected.rows:
+            signature = tuple((row.cells[index].kind, row.cells[index].value) for index in positions)
+            if signature in seen:
+                duplicate_rows.append({'row': row.row, 'kept_row': seen[signature]})
+            else:
+                seen[signature] = row.row
+                unique.append(row)
+        selected = replace(selected, rows=unique)
     if reasons:
         mapping.status = 'HOLD'
         mapping.holds[:0] = [MappingHold(code, message) for code, message in reasons.items()]
     parsed.meta['conversion'] = dict(workflow=kind, source_rows=len(sheet.rows), selected_rows=len(included),
-                                     groups=groups, examples=examples, header_values=virtual)
+                                     groups=groups, examples=examples, header_values=virtual,
+                                     identical_duplicates=len(duplicate_rows), duplicate_examples=duplicate_rows[:20],
+                                     metadata_sources=metadata_sources, metadata_conflicts=metadata_conflicts,
+                                     approved_type_matches=len(role_evidence))
     return selected, mapping

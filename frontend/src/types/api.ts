@@ -14,7 +14,7 @@ export type BatchStatus = 'MAPPING_HOLD' | 'HAS_ERRORS' | 'READY_FOR_APPROVAL' |
 // 분류·매핑 후보·일반 미리보기가 지원하는 5종
 export type CoreEntity = 'product' | 'material' | 'bom' | 'inventory' | 'monthly_demand';
 // 배치 등록·승인은 CAPA·Routing 을 포함한 7종
-export type Entity = CoreEntity | 'capacity' | 'routing' | 'scheduled_receipt';
+export type Entity = CoreEntity | 'capacity' | 'routing' | 'scheduled_receipt' | 'workbook_reference';
 
 export interface BatchSummary {
   batch_id: string;
@@ -51,7 +51,7 @@ export interface Page<T> {
 }
 
 export interface ValidationResult {
-  file?: { meta?: { conversion?: { workflow: string; source_rows: number; selected_rows: number;
+  file?: { meta?: { reference_partial?: { accepted_rows: number; excluded_rows: number[] }; reference_columns?: { col: number; label: string }[]; conversion?: { workflow: string; source_rows: number; selected_rows: number;
     groups: Record<string, number>; examples: Record<string, string | number | null>[] } } };
   entity: Entity;
   status: BatchStatus;
@@ -68,6 +68,7 @@ export interface ValidationSheet {
   name: string;
   status: 'HOLD' | 'MAPPED' | 'ERROR';
   holds: ValidationHold[];
+  mapping?: { field: string; col: number; header: string; method: string; review_required: boolean }[];
   issues: ValidationIssue[];
   records: any[];
   valid_records: number;

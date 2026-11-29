@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field as dc_field
 
-from app.ingest.parsing import ParsedSheet, col_letter
+from app.ingest.parsing import FileError, ParsedSheet, col_letter
 
 _PRODUCT_ID = {"strong": ["product_id", "productid", "product_code", "productcode", "제품코드", "품목코드", "제품id", "품번", "itemcode", "item_code", "sku"],
                "weak": ["code", "코드", "id", "제품", "품목"]}
@@ -80,6 +80,7 @@ def norm_header(s: str) -> str:
 
 def _build_index(fields: dict[str, dict]) -> dict[str, tuple[str, str]]:
     index: dict[str, tuple[str, str]] = {}
+    used_manual = set()
     for fname, spec in fields.items():
         for strength in ("strong", "weak"):
             for alias in spec[strength]:
@@ -123,8 +124,40 @@ class SheetMapping:
     holds: list[MappingHold] = dc_field(default_factory=list)
 
 
+EXCLUDE_COLUMNS = '@exclude'
+UNMAP_FIELD = '@unmapped'
+ABSOLUTE_COLUMN = '@col:'
+
+
+def excluded_columns(overrides: dict[str, str] | None) -> frozenset[str]:
+    refs = (overrides or {}).get(EXCLUDE_COLUMNS)
+    if refs is None:
+        return frozenset()
+    columns = refs.split(',')
+    if len(columns) > 64 or len(set(columns)) != len(columns) or any(
+        re.fullmatch(r'[A-Z]{1,3}', column) is None for column in columns
+    ):
+        raise FileError('BAD_COLUMN_OVERRIDES', 'Use comma-separated uppercase Excel letters for excluded columns.')
+    return frozenset(columns)
+
+
+SUPPLEMENT_PREFIX = '@value:'
+VALIDATED_ROWS = '@validated_rows'
+SUPPLEMENT_FIELDS = {'inventory': {'as_of_date'}, 'bom': {'valid_from', 'valid_to', 'bom_id', 'bom_version'}}
+
+
+def check_core_overrides(overrides: dict[str, str] | None, entity: str) -> None:
+    supplements = {SUPPLEMENT_PREFIX + field for field in SUPPLEMENT_FIELDS.get(entity, ())}
+    selectors = {EXCLUDE_COLUMNS, VALIDATED_ROWS} if entity in ('product', 'material') else {EXCLUDE_COLUMNS}
+    if set(overrides or {}) - ENTITY_FIELDS[entity].keys() - selectors - supplements:
+        raise FileError('BAD_COLUMN_OVERRIDES', 'Unknown target in column overrides.')
+    excluded_columns(overrides)
+
+
 def _find_override(sheet: ParsedSheet, ref: str):
     ref = ref.strip()
+    if ref.startswith(ABSOLUTE_COLUMN):
+        return next((header for header in sheet.header if col_letter(header.col) == ref[len(ABSOLUTE_COLUMN):]), None)
     if sheet.explicit_range:
         absolute = next((h for h in sheet.header if ref == col_letter(h.col)), None)
         if absolute is not None:
@@ -142,7 +175,14 @@ def map_sheet(sheet: ParsedSheet, overrides: dict[str, str] | None = None, entit
     m = SheetMapping("MAPPED")
     cands: dict[str, list[tuple[str, object, str]]] = {}      # field → [(strength, header, label)]
     matched_cols: set[int] = set()
+    used_manual: set[int] = set()
+    excluded = excluded_columns(overrides)
+    manual = {field: _find_override(sheet, ref) for field, ref in overrides.items()
+              if field in fields and ref != UNMAP_FIELD}
+    reserved = {header.col for header in manual.values() if header is not None and col_letter(header.col) not in excluded}
     for h in sheet.header:
+        if col_letter(h.col) in excluded or h.col in reserved:
+            continue
         for label in h.labels:
             hit = index.get(norm_header(label))
             if hit:
@@ -151,20 +191,29 @@ def map_sheet(sheet: ParsedSheet, overrides: dict[str, str] | None = None, entit
                 break
     seen: dict[str, int] = {}
     for h in sheet.header:
-        if h.name:
+        if h.name and col_letter(h.col) not in excluded and h.col not in reserved:
             seen[norm_header(h.name)] = seen.get(norm_header(h.name), 0) + 1
-    dup = sorted(k for k, n in seen.items() if n > 1 and k in index)
+    dup = sorted(k for k, n in seen.items() if n > 1 and k in index and index[k][0] not in overrides)
     for k in dup:
         m.holds.append(MappingHold("DUPLICATE_HEADER", f"같은 이름의 열이 여럿입니다: '{k}'", index[k][0]))
 
     for fname, spec in fields.items():
         if fname in overrides:
-            h = _find_override(sheet, overrides[fname])
-            if h is None:
+            if overrides[fname] == UNMAP_FIELD:
+                if spec['required']:
+                    m.holds.append(MappingHold('REQUIRED_FIELD_UNMAPPED', '필수 항목에 원본 열을 연결하세요.', fname))
+                continue
+            h = manual[fname]
+            if h is not None and col_letter(h.col) in excluded:
+                m.holds.append(MappingHold('OVERRIDE_COLUMN_EXCLUDED', '제외한 열을 연결할 수 없습니다.', fname))
+            elif h is not None and h.col in used_manual:
+                m.holds.append(MappingHold('OVERRIDE_COLUMN_REUSED', '같은 원본 열은 한 항목에만 연결하세요.', fname))
+            elif h is None:
                 m.holds.append(MappingHold("OVERRIDE_NOT_FOUND", f"지정한 열 '{overrides[fname]}' 을 찾을 수 없습니다.", fname))
             else:
                 m.fields[fname] = FieldMapping(fname, h.col, h.display, "USER_OVERRIDE", False)
                 matched_cols.add(h.col)
+                used_manual.add(h.col)
             continue
         found = cands.get(fname, [])
         strong = [c for c in found if c[0] == "strong"]
@@ -185,5 +234,6 @@ def map_sheet(sheet: ParsedSheet, overrides: dict[str, str] | None = None, entit
     if not m.holds:
         return m
     # 필수 필드를 하나도 못 찾았으면 이 시트는 대상이 아니다(설명 시트 등). 일부만 찾았으면 사람이 풀어야 하는 HOLD.
-    m.status = "HOLD" if required_hit or any(h.code in ("AMBIGUOUS_COLUMNS", "OVERRIDE_NOT_FOUND", "DUPLICATE_HEADER") for h in m.holds) else "IGNORED"
+    m.status = "HOLD" if required_hit or any(h.code in ("AMBIGUOUS_COLUMNS", "OVERRIDE_NOT_FOUND", "DUPLICATE_HEADER",
+                                                          "REQUIRED_FIELD_UNMAPPED", "OVERRIDE_COLUMN_EXCLUDED", "OVERRIDE_COLUMN_REUSED") for h in m.holds) else "IGNORED"
     return m

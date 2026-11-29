@@ -1,6 +1,5 @@
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../services/api';
-import { useProductionStore } from '../store/productionStore';
 import { go, Icon, PageId, PAGES } from './core';
 import { Stage } from './data';
 
@@ -31,12 +30,8 @@ function useHealth(): [Health, () => void] {
 export default function Shell({ page, flow, attention, children }: { page: PageId; flow: Stage[]; attention: boolean; children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(SIDE_KEY) === '1'; } catch { return false; } });
   const [health, recheck] = useHealth();
-  const { datasetId, datasets, setDatasets, setDataset } = useProductionStore();
   const current = PAGES.find((p) => p.id === page)!;
   const toggle = () => setCollapsed((value) => { try { localStorage.setItem(SIDE_KEY, value ? '0' : '1'); } catch { /* 기억은 선택 사항 */ } return !value; });
-  const loadDatasets = async () => { try { setDatasets(await apiClient.listDatasets()); } catch { setDatasets(null); } };
-  useEffect(() => { void loadDatasets(); }, [health.level]);
-
   return <div className={`shell${collapsed ? ' collapsed' : ''}`}>
     <aside className="sidebar">
       <div className="brand"><b className="brandmark">충</b><div><strong>충파모</strong><small>생산계획 의사결정</small></div></div>
@@ -60,11 +55,7 @@ export default function Shell({ page, flow, attention, children }: { page: PageI
           <button type="button" className={stage.state} onClick={() => go(stage.id)} title={`${stage.label}: ${stage.note}`}>
             <b>{stage.state === 'done' ? <Icon name="check" /> : i + 1}</b><strong>{stage.label}</strong><span className="note">{stage.note}</span></button></Fragment>)}</nav>
         <div className="right">
-          <select className="select" value={datasetId} onChange={(event) => setDataset(event.target.value)} aria-label="데이터셋">
-            {(datasets ?? []).some((d) => d.dataset_id === datasetId) || <option value={datasetId}>{datasetId}</option>}
-            {(datasets ?? []).map((d) => <option key={d.dataset_id} value={d.dataset_id}>{d.dataset_id}</option>)}
-          </select>
-          <button type="button" className="iconbtn" onClick={() => { recheck(); void loadDatasets(); }} aria-label="서버 상태와 데이터셋 목록 다시 읽기" title="다시 읽기"><Icon name="refresh" /></button>
+          <button type="button" className="iconbtn" onClick={recheck} aria-label="서버 상태 다시 읽기" title="다시 읽기"><Icon name="refresh" /></button>
         </div>
       </header>
       <main className="page">

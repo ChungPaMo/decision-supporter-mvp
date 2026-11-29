@@ -1,4 +1,6 @@
 """Read-only ingestion assistance; approval remains exclusively in /batches."""
+from functools import partial
+from hashlib import sha256
 import json
 from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -9,6 +11,7 @@ from app.api.datasets import dataset_context
 from app.api.batches import get_service
 from app.api.upstage_dependency import Provider, require_unambiguous_opt_in
 from app.config import Settings, get_settings
+from app.ingest.db_matching import MatchReply, MatchRequests, match_document
 from app.ingest.parsing import MAX_BYTES, FileError
 from app.ingest.profiling import ScopedMaster, parse_analysis_file, profile
 from app.ingest.recommendation import recommend
@@ -23,6 +26,7 @@ from contracts.interfaces.ingestion import (ClassifiedMappingReply, Entity, Mapp
 from contracts.interfaces.xlsx import XlsxLayoutReply, XlsxTableSelection, XlsxTableSelections
 
 router = APIRouter(prefix='/ingest', tags=['ingest-assistance'], responses=ERROR_RESPONSES)
+match_requests = MatchRequests()
 
 
 def load_master(dataset_id: str = Depends(dataset_context), use_approved_master: bool = Form(False)) -> ScopedMaster | None:
@@ -131,7 +135,7 @@ async def parse_transform_selections(request: Request, file_count: int, table_se
 async def xlsx_layout(file: UploadFile = File(...), sheet: str | None = Query(None, min_length=1, max_length=31),
                       row_start: int = Query(1, ge=1, le=100_000), row_limit: int = Query(20, ge=1, le=50),
                       col_start: int = Query(1, ge=1, le=64), col_limit: int = Query(16, ge=1, le=32),
-                      detect_tables: bool = Query(False, description='Suggest bounded table ranges in the selected worksheet')):
+                      detect_tables: bool = Query(False, description='Suggest bounded table ranges in the selected or all visible worksheets')):
     try:
         return await run_in_threadpool(inspect_xlsx, file.filename or '', await file.read(MAX_BYTES + 1), sheet,
                                        row_start, row_limit, col_start, col_limit, detect_tables=detect_tables)
@@ -226,5 +230,44 @@ async def classified_mapping(request: Request, dataset_id: Dataset, master: Mast
         return ClassifiedMappingReply(dataset_id=dataset_id, source_sha256=parsed.sha256, classification=classification,
             selected_entity=selected, selection_method='USER_SELECTION' if entity else 'CLASSIFIER_RECOMMENDATION' if selected else 'REQUIRED',
             mapping=mapping, next_action='REVIEW_MAPPING' if selected else 'SELECT_ENTITY_OR_TRANSFORM')
+    except FileError as exc:
+        raise file_error(exc) from None
+
+
+
+@router.post('/db-match', response_model=MatchReply,
+             summary='Detect, match and validate a document without creating or approving a batch')
+async def db_match(request: Request, dataset_id: Dataset, settings: Config, provider: Provider,
+                   file: UploadFile = File(...), category: str = Form('', max_length=30),
+                   match_id: str | None = Form(None, pattern=r'^[a-zA-Z0-9-]{1,80}$'),
+                   external_review: bool = Form(False), entity: str | None = Form(None),
+                   column_overrides: str = Form('{}'), default_unit: str | None = Form(None, max_length=12),
+                   include_mapping: bool = Form(True), table_selection: str | None = Form(None)):
+    from app.batches.service import BATCH_ENTITIES, RANGE_ENTITIES
+
+    await require_unambiguous_opt_in(request)
+    overrides = parse_json_object(column_overrides, 'BAD_COLUMN_OVERRIDES')
+    if not all(isinstance(value, str) and len(value) <= 200 for value in overrides.values()):
+        raise HTTPException(422, {'code': 'BAD_COLUMN_OVERRIDES', 'message': 'Bounded column references required.'})
+    selection = await parse_table_selection(request, table_selection)
+    if (entity and entity not in BATCH_ENTITIES) or (selection and entity and entity not in RANGE_ENTITIES):
+        raise HTTPException(422, {'code': 'UNSUPPORTED_ENTITY', 'message': 'This entity does not support the requested match scope.'})
+    initial = not (entity or selection or overrides or default_unit or not include_mapping)
+    external = external_review and match_id is not None and initial
+    name = file.filename or ''
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, {'code': 'FILE_TOO_LARGE', 'message': 'At most 10 MiB per document.'})
+    service = get_service(dataset_id) if settings.persistence != 'disabled' else None
+    compute = partial(match_document, name, data, category, service, dataset_id, settings, provider,
+                      recommend_for_request, external, selection, entity,
+                      overrides, default_unit, include_mapping)
+    try:
+        if match_id:
+            key = (dataset_id, match_id, name, sha256(data).hexdigest(), category, external, settings.persistence,
+                   selection.model_dump_json() if selection else None, entity, tuple(sorted(overrides.items())),
+                   default_unit, include_mapping)
+            return await run_in_threadpool(match_requests.run, key, compute)
+        return await run_in_threadpool(compute)
     except FileError as exc:
         raise file_error(exc) from None

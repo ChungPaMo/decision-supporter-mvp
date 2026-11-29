@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import { addMonths, Empty, failure, forecastLabel, go, Icon, Kpi, monthEnd, monthLabel, Notice, num, pctText, shortMonth, St, when } from '../app/core';
-import { DemandRow, Names, useLoad } from '../app/data';
+import { BatchSummary } from '../types/api';
+import { Names, useLoad } from '../app/data';
 import { C, Legend, LineChart, Num } from '../app/widgets';
+import { readWorkspaceSession, writeWorkspaceSession } from '../app/workspaceDrafts';
+import { useProductionStore } from '../store/productionStore';
 import { apiClient } from '../services/api';
 import { ForecastExecution } from '../types/engine';
 
 const ALL = '__all__';
 
-export default function ForecastPage({ focus, names, onChanged }: { focus?: string; names: Names; onChanged: () => void }) {
+export default function ForecastPage({ active, batches, focus, names, onChanged }: { active: boolean; batches: BatchSummary[]; focus?: string; names: Names; onChanged: () => void }) {
   const base = useLoad(async () => {
-    const [history, demand] = await Promise.all([apiClient.forecastHistory(50, 0), apiClient.demandAll().catch(() => [] as DemandRow[])]);
+    const [history, demand] = await Promise.all([apiClient.forecastHistory(50, 0), apiClient.demandAll()]);
     return { history: history.items, demand };
   });
+  const workspace = useProductionStore(state => state.datasetId);
+  const [saved] = useState(() => readWorkspaceSession<{ id?: string; trainedUntil: string; horizon: number }>(workspace, 'forecast'));
   const [detail, setDetail] = useState<ForecastExecution | null>(null);
   const [product, setProduct] = useState(ALL);
-  const [trainedUntil, setTrainedUntil] = useState('');
-  const [horizon, setHorizon] = useState(3);
+  const [trainedUntil, setTrainedUntil] = useState(saved?.trainedUntil ?? '');
+  const [horizon, setHorizon] = useState(saved?.horizon ?? 3);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
 
@@ -29,12 +34,14 @@ export default function ForecastPage({ focus, names, onChanged }: { focus?: stri
     setMessage(null);
     try { setDetail(await apiClient.getForecast(id)); } catch (error) { setMessage({ tone: 'bad', text: failure(error) }); }
   }
+  useEffect(() => { if (active) void base.reload(); }, [active]);
   useEffect(() => {
-    if (detail || !history.length) return;
-    const pick = history.find((item) => item.execution_id === focus) ?? history.find((item) => item.status === 'OK' || item.status === 'PARTIAL');
-    if (pick) void open(pick.execution_id);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history, focus]);
+    const id = focus ?? saved?.id;
+    if (id) void open(id);
+  }, [focus]);
+  useEffect(() => {
+    writeWorkspaceSession(workspace, 'forecast', { id: detail?.execution_id ?? saved?.id, trainedUntil, horizon });
+  }, [workspace, detail, saved, trainedUntil, horizon]);
 
   async function run() {
     setBusy(true); setMessage(null);
@@ -85,11 +92,15 @@ export default function ForecastPage({ focus, names, onChanged }: { focus?: stri
       <div className="formrow">
         <label className="field">언제까지의 자료로 예측할까요 (월말)<input type="date" value={trainedUntil} onChange={(e) => setTrainedUntil(e.target.value)} /></label>
         <label className="field">몇 달을 예측할까요<select value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}개월</option>)}</select></label>
-        <button type="button" className="btn lg" disabled={busy || !trainedUntil} onClick={() => void run()}><Icon name="play" />{busy ? '예측 중…' : '예측 실행'}</button>
+        <button type="button" className="btn lg" disabled={busy || !trainedUntil || !demand.length} onClick={() => void run()}><Icon name="play" />{busy ? '예측 중…' : '예측 실행'}</button>
         <button type="button" className="btn primary lg" disabled={!detail || !rows.length} onClick={() => detail && go('plan', { f: detail.execution_id })}>이 예측으로 계획 세우기<Icon name="arrow" /></button>
       </div>
-      <p className="small">{lastMonth ? <>승인된 월별 수요는 <b style={{ color: 'var(--ink-2)' }}>{monthLabel(lastMonth)}</b>까지 있습니다. {trainedUntil && <>이 설정이면 <b style={{ color: 'var(--ink-2)' }}>{monthLabel(addMonths(trainedUntil.slice(0, 7), 1))}</b>부터 {horizon}개월을 예측합니다. </>}</> : '승인된 월별 수요가 없습니다. 먼저 자료를 넣으세요. '}
+      <p className="small">{lastMonth ? <>승인된 월별 수요는 <b style={{ color: 'var(--ink-2)' }}>{monthLabel(lastMonth)}</b>까지 있습니다. {trainedUntil && <>이 설정이면 <b style={{ color: 'var(--ink-2)' }}>{monthLabel(addMonths(trainedUntil.slice(0, 7), 1))}</b>부터 {horizon}개월을 예측합니다. </>}</> : base.error ? '승인된 수요를 조회하지 못했습니다.' : base.loading ? '승인된 수요를 읽고 있습니다.' : '승인된 월별 수요 0행입니다. MA12 예측에는 제품별 최소 12개월의 수요 이력이 필요합니다.'}
         {horizon > 3 && '4개월 이상은 검증된 범위 밖입니다.'}</p>
+      {!!detail?.input_batches.length && <p className="small">예측에 사용한 승인 자료 · {detail.input_batches.map(source =>
+        batches.find(batch => batch.batch_id === source.batch_id)?.file.name ?? source.batch_id).join(' · ')}</p>}
+      {!!detail?.result?.skipped.length && <Notice tone="warn">{detail.result.skipped.map(row =>
+        `${names[row.product_id] ?? row.product_id}: ${row.reason_code === 'INSUFFICIENT_HISTORY' ? `수요 이력 ${row.observed_months ?? 0}개월 (최소 ${detail.parameters.min_history_months ?? 12}개월)` : row.detail}`).join(' · ')}</Notice>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {base.error && <Notice tone="bad">{base.error}</Notice>}
     </div></section>

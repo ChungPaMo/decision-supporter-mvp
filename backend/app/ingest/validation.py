@@ -487,6 +487,7 @@ def _validate_items(sheet: ParsedSheet, mapping: SheetMapping, default_unit: str
             rows_by_code.setdefault(code, []).append(r.row)
     for code, rows in rows_by_code.items():
         if len(rows) > 1:
+            bad_rows.update(rows)
             for row in rows[:MAX_ISSUES_PER_CODE]:
                 add("ERROR", f"DUPLICATE_{spec.prefix}_ID", f"{id_label} '{code}' 가 {len(rows)}행에 있습니다: {rows[:10]}. {spec.label}당 한 행만 허용합니다.",
                     spec.id_field, row, f[spec.id_field].col, code, rows=rows[:10])

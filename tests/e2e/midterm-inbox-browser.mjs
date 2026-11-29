@@ -244,7 +244,7 @@ try {
       await classify(pending.map(([file]) => path.join(support, 'upload', file)));
       for (const [file, slot] of pending) await place(file, slot);
       await photo('08-support-classification');
-      await button(/문제없는 .*개 모두 승인/).click();
+      await button(/문제없는 항목 모두 승인/).click();
       await expect(page.getByText(`${pending.length}개 파일을 승인했습니다.`, { exact: true })).toBeVisible({ timeout: 90000 });
     }
     const rows = (await read('/batches')).items;

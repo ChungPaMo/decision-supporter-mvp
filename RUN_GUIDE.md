@@ -2,27 +2,25 @@
 
 ## Docker PostgreSQL
 
-저장소 루트에서 Docker Desktop을 켜고 명령 프롬프트(`cmd.exe`)에서 실행한다. 새 전용 개발 DB를 만드는 경우에만 아래 마이그레이션을 실행한다.
+Docker Desktop을 켜고 명령 프롬프트(`cmd.exe`)에서 실행한다. 보조 PC에서 기존 설치를 업데이트할 때 먼저 Git 상태를 확인한다.
 
 ```bat
+cd /d C:\chungpamo\decision-supporter-mvp
+git status --short --branch
+git pull --ff-only origin main
 docker compose --env-file .env -f infrastructure/compose.yaml up -d db
 docker inspect --format "{{.State.Health.Status}}" chungpamo-monorepo-db
 pushd backend
-..\.venv\Scripts\python.exe -m alembic upgrade head
+..\.venv\Scripts\python.exe -m alembic current
 popd
 ```
 
-기존 DB와 분리해 실행하려면 다음 명령을 사용한다. 포트 `8000`·`5173`을 사용하며, 종료 시 이 실행이 만든 임시 DB를 정리한다. 검증용 계획 자료는 기존 14파일 SHA manifest에 일치하는 자료를 `.artifacts/ingestion-e2e-dataset`에 두거나 `--support-dir`로 지정한다.
+원천 자료 등록에는 `0011`이 필요하다. `0010`인 기존 개발 DB는 백업·복구 검증 후 별도 적용한다. 최초 설치한 **빈 전용 DB**에서는 루트에서 다음을 실행한다.
 
 ```bat
-docker pull postgres:16.6
-.\.venv\Scripts\python.exe -X utf8 tests/e2e/run_midterm_demo.py --serve-inbox --output .artifacts/inbox-local
-```
-
-Edge가 설치된 PC에서 실제 Solar와 격리 DB까지 자동 검증하려면 모델과 키 설정 후 다음 명령을 실행한다. 매 실행마다 새 출력 폴더를 지정한다.
-
-```bat
-.\.venv\Scripts\python.exe -X utf8 tests/e2e/run_midterm_demo.py --inbox-e2e --solar-original BOM_v2.xlsx --output .artifacts/inbox-solar-01
+pushd backend
+..\.venv\Scripts\python.exe -m alembic upgrade 0011
+popd
 ```
 
 ## 루트 `.env`
@@ -37,14 +35,15 @@ DATABASE_URL=postgresql+psycopg://chungpamo_app:<전용_앱_DB_비밀번호_URL_
 CORS_ALLOW_ORIGINS=http://127.0.0.1:5173
 AI_MAPPING_FUSION_ENABLED=true
 AI_MAPPING_FUSION_DATASETS=["CHUNGPAMO-2027"]
-AI_MAPPING_FUSION_MODEL_DIR=C:/decision-supporter-mvp/.artifacts/mapping-mvp-20261129/models
+AI_MAPPING_FUSION_MODEL_DIR=C:/chungpamo/decision-supporter-mvp/.artifacts/mapping-mvp-20261129/models
 
 AI_MAPPING_FUSION_SOLAR_ENABLED=false
 UPSTAGE_API_ENABLED=false
 AI_MAPPING_ENABLED=false
 AI_EXTERNAL_DATA_ALLOWED=false
 AI_EXTERNAL_SYNTHETIC_SOURCES={}
-UPSTAGE_COST_LEDGER=C:/decision-supporter-mvp/.artifacts/solar-usage.sqlite3
+AI_UPLOAD_WORKSPACE_SYNTHETIC_HASHES=[]
+UPSTAGE_COST_LEDGER=C:/chungpamo/decision-supporter-mvp/.artifacts/solar-usage.sqlite3
 UPSTAGE_COST_LIMIT_USD=1.00
 UPSTAGE_API_KEY=
 ```
@@ -55,7 +54,16 @@ UPSTAGE_API_KEY=
 
 검증된 합성 파일에 대해서만 외부 검토를 활성화한다. 네 외부 검토 플래그를 `true`로 바꾸고 `AI_EXTERNAL_SYNTHETIC_SOURCES`에 `{"<데이터셋 ID>":["<합성 파일 SHA-256>"]}`를 설정한다. `UPSTAGE_COST_LIMIT_USD`에는 해당 원장의 승인된 누적 USD 한도를 지정하고 키는 로컬 `.env`의 `UPSTAGE_API_KEY`에 입력한다. 키와 DB 비밀번호는 개인 로컬 환경에서 관리한다.
 
-격리 실행기는 `--solar-original BOM_v2.xlsx`을 받으면 검증된 원본의 SHA만 허용 목록에 넣는다. 화면에서 해당 표를 선택하고 `동의하고 합성 파일 AI 검토`를 누른다.
+자동 생성된 업로드 작업에서도 로컬 매핑을 사용할 수 있다. 합성 원본의 외부 검토에는 `AI_UPLOAD_WORKSPACE_SYNTHETIC_HASHES`에 허용된 파일의 SHA-256 목록도 설정할 수 있다. 로컬 모델 두 파일은 Git 외부에서 복사하고 다음 SHA-256과 대조한다.
+
+```bat
+certutil -hashfile .artifacts\mapping-mvp-20261129\models\robust.pt SHA256
+certutil -hashfile .artifacts\mapping-mvp-20261129\models\exact-relations.joblib SHA256
+```
+
+- `robust.pt` — `722e4e62b8b02ba4b4dd5adb3a8e1c707b1097104623ccd818340c76e7c1f681`
+- `exact-relations.joblib` — `e82835cc2ed43b5ad18c4f71a3946aedf486deb5ab6df250658b03272445f4d0`
+- 기본 추천으로 복귀하려면 루트 `.env`에서 `AI_MAPPING_FUSION_ENABLED=false`로 설정하고 백엔드를 재시작한다.
 
 ## 백엔드
 

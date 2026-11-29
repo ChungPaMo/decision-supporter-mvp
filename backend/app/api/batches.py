@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from pydantic import ValidationError
 
 from app.batches.schemas import (
-    ApproveRequest, BatchDetail, BatchPage, BomPage, DemandPage, InventoryPage, MaterialPage, ProductPage, RejectRequest, RevalidateRequest,
+    ApproveRequest, BatchDetail, BatchPage, BomPage, DemandPage, InventoryPage, MaterialPage, ProductPage, RejectRequest, RevalidateRequest, WorkbookReferencePage,
     to_bom_item, to_demand_item, to_detail, to_inventory_item, to_material_item, to_product_item, to_summary,
 )
 from app.batches.service import BatchService
@@ -51,7 +51,7 @@ async def create_batch(
     svc: Service,
     request: Request,
     file: UploadFile = File(...),
-    entity: str = Form("monthly_demand", description="monthly_demand | product | material | bom | inventory | capacity | routing | scheduled_receipt"),
+    entity: str = Form("monthly_demand", description="monthly_demand | product | material | bom | inventory | capacity | routing | scheduled_receipt | workbook_reference"),
     default_unit: str | None = Form(None, description="월별 수요 파일에 단위 열이 없을 때 적용 (다른 entity 는 단위 열 필수)"),
     column_overrides: str | None = Form(None, description='JSON 객체. 예: {"demand_qty": "C"}'),
     sheet: str | None = Form(None),
@@ -95,6 +95,17 @@ def list_batches(svc: Service, status: BatchStatus | None = None, limit: int = Q
 @router.get("/batches/{batch_id}", response_model=BatchDetail, summary="배치 상태·검증 결과 조회")
 def get_batch(batch_id: uuid.UUID, svc: Service) -> BatchDetail:
     return to_detail(svc.get_batch(batch_id))
+
+
+@router.get("/batches/{batch_id}/workbook-records", response_model=WorkbookReferencePage,
+            summary="List approved external source records in the selected dataset")
+def list_workbook_records(batch_id: uuid.UUID, svc: Service, limit: int = Query(100, ge=1, le=1000),
+                          offset: int = Query(0, ge=0)) -> WorkbookReferencePage:
+    batch = svc.get_batch(batch_id)
+    if batch.entity != "workbook_reference":
+        raise ApiError(404, ErrorCode.BATCH_NOT_FOUND, "원천 업무 자료 배치를 찾을 수 없습니다.")
+    rows, total = svc.list_workbook_references(batch_id, limit, offset) if batch.status == BatchStatus.APPROVED else ([], 0)
+    return WorkbookReferencePage(items=rows, total=total, limit=limit, offset=offset)
 
 
 @router.post("/batches/{batch_id}/revalidate", response_model=BatchDetail, summary="열 지정·기본 단위 변경 후 재검증 (원본은 불변)")

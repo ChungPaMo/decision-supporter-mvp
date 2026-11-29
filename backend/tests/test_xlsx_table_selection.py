@@ -50,6 +50,12 @@ def test_layout_list_and_window_use_original_cells_without_formula_text(workbook
         assert listing['window'] is None and listing['persisted'] is False
         assert [(s['name'], s['visibility']) for s in listing['sheets']] == [
             ('Cover', 'visible'), ('Actual', 'visible'), ('Archive', 'veryHidden')]
+        detected = client.post('/ingest/xlsx-layout', files=files, params={'detect_tables': True}).json()
+        assert detected['window'] is None
+        assert set(detected['table_candidates_by_sheet']) == {'Cover', 'Actual'}
+        assert detected['table_candidates_by_sheet']['Cover'] == []
+        expected = client.post('/ingest/xlsx-layout', files=files, params={'sheet': 'Actual', 'detect_tables': True}).json()
+        assert detected['table_candidates_by_sheet']['Actual'] == expected['table_candidates']
         response = client.post('/ingest/xlsx-layout', files=files, params={'sheet': 'Actual', 'row_limit': 8, 'col_limit': 6})
     assert response.status_code == 200, response.text
     assert response.json()['source_sha256'] == listing['source_sha256'] == hashlib.sha256(content).hexdigest()
@@ -113,6 +119,33 @@ def test_bad_selection_has_explicit_error(workbook, changes, status, code):
         response = client.post('/classifications/file', files={'file': ('sample.xlsx', content)},
                                data={'table_selection': json.dumps(selection(content, **changes))})
     assert response.status_code == status and response.json()['detail']['code'] == code
+
+
+def test_review_uses_absolute_columns_and_never_restores_manual_exclusions(workbook):
+    files = {'file': ('sample.xlsx', to_bytes(workbook))}
+    selected = selection(files['file'][1], data_end_row=6)
+    data = {'table_selection': json.dumps(selected), 'entity': 'monthly_demand'}
+
+    def review(client, route, overrides):
+        response = client.post(route, files=files, data={**data, 'column_overrides': json.dumps(overrides)})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    with TestClient(app) as client:
+        mapped = review(client, '/ingest/mapping-suggestions', {'@exclude': 'E'})
+        assert mapped['target_fields']['demand_qty'] is True
+        assert mapped['sheets'][0]['suggestions'][2]['unresolved_reasons'] == ['COLUMN_EXCLUDED']
+        assert 'demand_qty' not in mapped['sheets'][0]['existing_mapping']
+        held = review(client, '/ingest/preview', {'demand_qty': '@unmapped'})
+        assert held['status'] == 'MAPPING_HOLD'
+        assert any(h['code'] == 'REQUIRED_FIELD_UNMAPPED' for h in held['sheets'][0]['holds'])
+        reused = review(client, '/ingest/preview', {'demand_qty': '@col:E', 'unit': '@col:E'})
+        assert reused['status'] == 'MAPPING_HOLD'
+        assert any(h['code'] == 'OVERRIDE_COLUMN_REUSED' for h in reused['sheets'][0]['holds'])
+        selected_result = review(client, '/ingest/preview', {'demand_qty': '@col:E'})
+        assert selected_result['status'] == 'READY_FOR_APPROVAL'
+        quantity = next(m for m in selected_result['sheets'][0]['mapping'] if m['field'] == 'demand_qty')
+        assert (quantity['col'], quantity['method']) == (5, 'USER_OVERRIDE')
 
 
 def test_duplicate_headers_are_rejected_and_missing_required_columns_still_hold(workbook):

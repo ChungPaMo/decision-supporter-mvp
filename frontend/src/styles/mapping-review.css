@@ -1,0 +1,87 @@
+.mapping-workspace { scroll-margin-top: 76px }
+.mapping-workspace .mapping-body { display: grid; gap: var(--s4) }
+.mapping-workspace .mapping-counts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+  padding: var(--s3) 0;
+  border-top: 0;
+}
+.mapping-workspace .mapping-counts .num { font-size: clamp(1.2rem, 2.4vw, 1.8rem) }
+.mapping-workspace .mapping-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.mapping-workspace .mapping-list { min-width: 0 }
+.mapping-workspace .mapping-list-tools { display: flex; align-items: end; flex-wrap: wrap; gap: var(--s2) var(--s3); padding-bottom: var(--s3) }
+.mapping-workspace .mapping-check { display: flex; align-items: center; gap: 5px; padding-block: 8px; font-size: 0.84rem }
+.mapping-workspace .mapping-files { max-height: 510px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r) }
+.mapping-workspace .mapping-type + .mapping-type { border-top: 1px solid var(--line) }
+.mapping-workspace .mapping-type h3 {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--wash);
+  font-size: 0.83rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.mapping-workspace .mapping-type h3 span { font-size: 0.76rem; font-weight: 400 }
+.mapping-workspace .mapping-file + .mapping-file { border-top: 1px solid var(--line-2) }
+.mapping-workspace .mapping-file > summary { cursor: pointer; overflow-wrap: anywhere; padding: 8px 10px; font-size: 0.88rem }
+.mapping-workspace .mapping-file > summary span { margin-left: 6px }
+.mapping-workspace .mapping-file-flags { display: block; color: var(--muted); margin: 2px 0 0 11px; font-size: 0.73rem }
+.mapping-workspace .mapping-file ul { list-style: none; padding: 0 8px 8px; margin: 0 }
+.mapping-workspace .mapping-file li + li { border-top: 1px solid var(--line-2) }
+.mapping-workspace .mapping-file-entry {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: 7px;
+  text-align: left;
+  background: #fff;
+  border: 0;
+  border-radius: var(--r);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.mapping-workspace .mapping-file-entry:where(:hover, [aria-current]) { background: var(--accent-wash) }
+.mapping-workspace .mapping-file-entry small { display: block; font-size: 0.72rem; color: var(--muted) }
+.mapping-workspace .mapping-editor-title { display: flex; align-items: start; justify-content: space-between; gap: var(--s3) }
+.mapping-workspace .mapping-editor-title h3 { font-size: 1.02rem; overflow-wrap: anywhere }
+.mapping-workspace .mapping-editor-title p { margin: 4px 0 0 }
+.mapping-workspace .mapping-summary:empty { display: none }
+.mapping-workspace .mapping-summary { padding: 8px 10px; border-radius: var(--r); background: var(--accent-wash); color: var(--accent-ink); font-size: 0.88rem }
+.mapping-workspace .mapping-assist .table-scroll { max-height: 470px }
+.mapping-workspace .mapping-assist table { min-width: 640px; table-layout: fixed }
+.mapping-workspace .mapping-assist :is(td, th) { overflow-wrap: anywhere }
+.mapping-workspace .mapping-assist select {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.mapping-workspace .mapping-values { margin-top: 3px; font-size: 0.78rem; overflow-wrap: anywhere }
+.mapping-workspace .mapping-method { display: block; margin-top: 4px; color: var(--muted); font-size: 0.75rem }
+.mapping-workspace .mapping-assist details { color: var(--muted); margin-top: 4px }
+.mapping-workspace .mapping-assist details p { margin: 2px 0 6px }
+@media (max-width: 940px) {
+  .mapping-workspace .mapping-layout { grid-template-columns: minmax(0, 1fr) }
+  .mapping-workspace .mapping-files { max-height: 220px }
+}
+@media (max-width: 600px) {
+  .mapping-workspace .mapping-counts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+
+.intake-pane[hidden] { display: none }
+.intake-pane progress { width: 100%; accent-color: var(--accent) }
+.intake-details > summary { cursor: pointer; padding: var(--s4); font-weight: 600 }
+.intake-details[open] > :not(summary) { margin: var(--s4) }

@@ -49,7 +49,10 @@ def check_permission(settings: Settings, capability: Capability, source: Approve
         raise ProviderError('AI_DISABLED')
     if not requested or not settings.ai_external_data_allowed:
         raise ProviderError('EXTERNAL_TRANSFER_NOT_APPROVED')
-    if source.source_sha256 not in settings.ai_external_synthetic_sources.get(source.dataset_id, ()):
+    permitted = settings.ai_external_synthetic_sources.get(source.dataset_id, ())
+    if capability == 'chat' and re.fullmatch(r'UPLOAD-[0-9A-F]{32}', source.dataset_id):
+        permitted = set(permitted).union(settings.ai_upload_workspace_synthetic_hashes)
+    if source.source_sha256 not in permitted:
         raise ProviderError('SOURCE_NOT_APPROVED')
     key = settings.upstage_api_key.get_secret_value() if settings.upstage_api_key else ''
     if not re.fullmatch(r'[\x21-\x7e]+', key):

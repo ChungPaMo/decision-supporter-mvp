@@ -58,7 +58,7 @@ export default function HomePage({ overview }: { overview: Overview; onReload: (
       <h2>{shortMonth(tightest.month)}, <mark>{lead.name}</mark>{josa(lead.name, '이', '가')} {lead.verb}</h2>
       <p>{tightest.limit === null ? `${num(tightest.used, 0)}${tightest.unit}이 필요합니다.` : `가동 한도 ${num(tightest.limit, 0)}시간 중 ${num(tightest.used, 0)}시간을 씁니다.`}
         {lead.cover !== null && ` ${short(picked.plan.label)}으로는 ${shortMonth(tightest.month)} 생산량이 예상 수요의 ${pctText(lead.cover)}입니다.`}</p>
-      <div className="actions"><button type="button" className="btn primary lg" onClick={() => go('plan', { f: latestPlan?.forecast_execution_id, t: latestPlan?.target_month, p: picked.plan.plan_id, r: tightest.id, k: tightest.kind, m: tightest.month })}>잔업 한도를 바꿔 다시 계산<Icon name="arrow" /></button></div>
+      <div className="actions"><button type="button" className="btn primary lg" onClick={() => go('plan', { x: latestPlan?.execution_id, f: latestPlan?.forecast_execution_id, t: latestPlan?.target_month, p: picked.plan.plan_id, r: tightest.id, k: tightest.kind, m: tightest.month })}>잔업 한도를 바꿔 다시 계산<Icon name="arrow" /></button></div>
     </section> : <section className={`lead ${next.tone === 'info' ? 'ok' : next.tone}`} aria-label="다음에 할 일">
       <h2>{next.title}</h2><p>{next.text}</p>
       <div className="actions"><button type="button" className="btn primary lg" onClick={() => go(next.page, next.params)}>{next.button}<Icon name="arrow" /></button></div>
@@ -66,7 +66,7 @@ export default function HomePage({ overview }: { overview: Overview; onReload: (
 
     {picked && grid && <div className="cols c31">
       <section className="panel"><header><div><h2>설비·인력 사용률</h2><p>{short(picked.plan.label)} · 달마다 한도의 몇 %를 쓰는지, 빠듯한 순서입니다. 테두리 친 칸이 가장 빠듯한 곳입니다.</p></div></header>
-        <div className="body bare"><LoadMap months={grid.months} rows={sortedRows} names={names} selected={tightest} onPick={(pick) => go('plan', { f: latestPlan?.forecast_execution_id, t: latestPlan?.target_month, p: picked.plan.plan_id, r: pick.id, k: pick.kind, m: pick.month })} /><HeatLegend /></div>
+        <div className="body bare"><LoadMap months={grid.months} rows={sortedRows} names={names} selected={tightest} onPick={(pick) => go('plan', { x: latestPlan?.execution_id, f: latestPlan?.forecast_execution_id, t: latestPlan?.target_month, p: picked.plan.plan_id, r: pick.id, k: pick.kind, m: pick.month })} /><HeatLegend /></div>
       </section>
 
       <section className="panel"><header><div><h2>세 안</h2><p>{latestPlan ? `${monthLabel(latestPlan.target_month)}부터 3개월 · 예상 수요 대비. 누르면 왼쪽 표가 그 안으로 바뀝니다.` : ''}</p></div></header>

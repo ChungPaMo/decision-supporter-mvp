@@ -10,7 +10,7 @@ export const ENTITY_LABEL: Record<Entity, string> = {
   monthly_demand: '월별 수요',
   capacity: 'CAPA',
   routing: 'Routing',
-  scheduled_receipt: '예정 입고',
+  scheduled_receipt: '예정 입고', workbook_reference: '원천 업무 자료',
 };
 
 export const PLAN_LABEL: Record<PlanType, string> = {

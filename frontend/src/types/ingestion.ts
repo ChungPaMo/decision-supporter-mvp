@@ -5,6 +5,7 @@ import { ClassificationResult } from './modules';
 export interface ColumnProfile {
   col: number; column: string; normalized_column: string; total_rows: number;
   empty_count: number; empty_ratio: number; non_null_ratio: number; distinct_count: number;
+  example_values: Array<{ value: string; count: number }>;
   type_candidates: string[]; format_match_rates: Record<string, number>;
   unit_candidates: string[]; anomalies: string[]; uncertainty_reasons: string[];
 }
@@ -23,7 +24,7 @@ export interface MappingSheetReply {
 }
 export interface MappingReply {
   dataset_id: string; entity: CoreEntity; source_sha256: string; master_scope: string | null;
-  sheets: MappingSheetReply[]; persisted: false;
+  sheets: MappingSheetReply[]; target_fields: Record<string, boolean>; persisted: false;
   ai_review?: {
     status: 'DISABLED' | 'BLOCKED' | 'NOT_NEEDED' | 'REVIEW' | 'HOLD' | 'UNAVAILABLE';
     issue: string | null; models: string[]; changed_columns: number;
@@ -74,6 +75,7 @@ export interface XlsxTableSelection {
 export interface XlsxLayoutReply {
   source_sha256: string; filename: string;
   table_candidates?: XlsxTableSelection[];
+  table_candidates_by_sheet?: Record<string, XlsxTableSelection[]>;
   sheets: Array<{ name: string; visibility: 'visible' | 'hidden' | 'veryHidden'; max_row: number; max_col: number }>;
   window: null | {
     sheet: string; first_row: number; last_row: number; first_col: number; last_col: number;
@@ -81,3 +83,15 @@ export interface XlsxLayoutReply {
     cells: Array<{ row: number; col: number; kind: 'text' | 'number' | 'date' | 'bool' | 'formula' | 'error' | 'merged' | 'empty'; value: string | null }>;
   };
 }
+
+export interface DBMatchResult {
+  status: 'MATCHED' | 'REVIEW' | 'UNSUPPORTED';
+  entity: import('./api').Entity | null;
+  section: string | null;
+  table_selection: XlsxTableSelection | null;
+  mapping: MappingReply | null;
+  preview: import('./api').ValidationResult | null;
+  overrides: Record<string, string>;
+  reason: string;
+}
+export interface DBMatchReply { source_sha256: string; tables_detected: number; results: DBMatchResult[]; persisted: false }

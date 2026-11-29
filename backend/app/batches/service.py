@@ -29,8 +29,10 @@ from app.batches.repository import (
 )
 from app.contracts import BatchStatus, SourceType
 from app.errors import ApiError, ErrorCode
+from app.ingest import workbook_reference
 from app.ingest.mapping import ENTITY_FIELDS
 from app.ingest.parsing import FileError
+from app.ingest.reference_profiles import FIELDS as REFERENCE_FIELDS
 from app.ingest.pipeline import (
     ENTITIES, BomLineRecordOut, InventoryRecordOut, MaterialRecordOut, PreviewOut, ProductRecordOut, RecordOut, result_digest, run_preview, snapshot,
 )
@@ -40,7 +42,8 @@ from contracts.interfaces.xlsx import XlsxTableSelection
 ACTOR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{1,59}$")      # 역할 코드 (예: REVIEWER-01). 공백·한글(실명) 불가
 MAX_LISTED = 50
 FINAL = {BatchStatus.APPROVED.value, BatchStatus.REJECTED.value}
-BATCH_ENTITIES = (*ENTITIES, receipts.ENTITY)
+BATCH_ENTITIES = (*ENTITIES, receipts.ENTITY, workbook_reference.ENTITY)
+RANGE_ENTITIES = {*ENTITY_FIELDS, workbook_reference.ENTITY}
 
 
 class _Setting(Enum):
@@ -88,8 +91,13 @@ class BatchService:
             raise ApiError(500, ErrorCode.PERSISTENCE_ERROR, "저장 중 오류가 발생해 모든 변경을 취소했습니다 (상태 변경 없음).") from exc
 
     def _run(self, tx: BatchTx, filename, data, entity, default_unit, overrides, sheet, table_selection=None) -> PreviewOut:
-        if table_selection is not None and (entity not in ENTITY_FIELDS or sheet is not None):
+        if table_selection is not None and (entity not in RANGE_ENTITIES or sheet is not None):
             raise ApiError(422, ErrorCode.XLSX_RANGE_INVALID, '표 범위는 일반 매핑 유형에서 단독으로 지정하세요.')
+        if entity == workbook_reference.ENTITY:
+            try:
+                return workbook_reference.preview_range(filename, data, table_selection, overrides)
+            except FileError as exc:
+                raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from exc
         if entity == receipts.ENTITY:
             try:
                 return receipts.preview(tx, getattr(self.repo, 'dataset_id', 'TISSUE-LEGACY'),
@@ -104,13 +112,18 @@ class BatchService:
                 raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from exc
             except ValueError:
                 raise ApiError(422, ErrorCode.REQUEST_INVALID, 'Invalid capacity workbook settings.') from None
-        master = MasterData({p.product_id: p for p in tx.list_known_products()}, {m.material_id: m for m in tx.list_known_materials()},
-                            sorted(tx.list_known_boms(), key=lambda b: b.bom_id))
+        master = self.approved_master(tx)
         try:
             return run_preview(filename, data, entity, default_unit, overrides or None, sheet, master,
                                table_selection=table_selection)
         except FileError as exc:
             raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from exc
+
+    @staticmethod
+    def approved_master(tx: BatchTx) -> MasterData:
+        return MasterData({product.product_id: product for product in tx.list_known_products()},
+                          {material.material_id: material for material in tx.list_known_materials()},
+                          sorted(tx.list_known_boms(), key=lambda bom: bom.bom_id))
 
     @staticmethod
     def _settings(default_unit, overrides, sheet) -> dict:
@@ -141,14 +154,32 @@ class BatchService:
     def _check_overrides(overrides: dict | None, entity: str) -> None:
         if entity == receipts.ENTITY:
             fields = receipts.FIELDS
+        elif entity == workbook_reference.ENTITY:
+            fields = REFERENCE_FIELDS
         elif entity in ('capacity','routing'):
             from app.batches.capacity import MODELS
             fields = {k for m in MODELS.values() for k in m.model_fields}
         else:
-            fields = ENTITY_FIELDS[entity]
+            from app.ingest.mapping import check_core_overrides
+
+            try:
+                check_core_overrides(overrides, entity)
+            except FileError as exc:
+                raise ApiError(exc.http_status, ErrorCode.BAD_COLUMN_OVERRIDES, exc.message) from exc
+            return
         bad = sorted(set(overrides or {}) - set(fields))
         if bad:
             raise ApiError(422, ErrorCode.BAD_COLUMN_OVERRIDES, f"알 수 없는 필드: {bad}. 허용: {sorted(fields)}")
+
+    @staticmethod
+    def _find_duplicate(tx, rec):
+        if rec.entity == workbook_reference.ENTITY:
+            return tx.find_live_reference(rec.source_sha256, rec.validation_result['table_selection'])
+        return tx.find_live_by_sha(rec.source_sha256, rec.entity)
+
+    def list_workbook_references(self, batch_id, limit, offset):
+        with self._tx() as tx:
+            return tx.list_workbook_references(batch_id, limit, offset)
 
     # ------------------------------------------------------------ 업로드
     def create_batch(self, filename: str, data: bytes, *, entity: str = "monthly_demand", default_unit: str | None = None,
@@ -156,7 +187,7 @@ class BatchService:
                      source_note: str | None = None, created_by: str | None = None,
                      table_selection: XlsxTableSelection | None = None) -> BatchRecord:
         if entity not in BATCH_ENTITIES:
-            raise ApiError(422, ErrorCode.UNSUPPORTED_ENTITY, f"지원하는 entity: {list(ENTITIES)}")
+            raise ApiError(422, ErrorCode.UNSUPPORTED_ENTITY, f"지원하는 entity: {list(BATCH_ENTITIES)}")
         if source_type not in {s.value for s in SourceType}:
             raise ApiError(422, ErrorCode.REQUEST_INVALID, f"source_type 은 {[s.value for s in SourceType]} 중 하나여야 합니다.")
         if source_type != SourceType.CLIENT_UPLOAD.value and not (source_note or "").strip():
@@ -177,7 +208,7 @@ class BatchService:
                     column_overrides=column_overrides or {}, sheet_filter=sheet,
                     blocking_error_count=preview.blocking_error_count, warning_count=preview.warning_count,
                     result_digest=digest, validation_result=snapshot(preview))
-                dup = tx.find_live_by_sha(rec.source_sha256, entity)
+                dup = self._find_duplicate(tx, rec)
                 if dup is not None:
                     raise self._duplicate_error(dup, rec)
                 tx.insert_batch(rec, data)
@@ -187,7 +218,7 @@ class BatchService:
             # The insert transaction has rolled back. The winning row may have been rejected since the collision.
             try:
                 with self._tx() as tx:
-                    dup = tx.find_live_by_sha(rec.source_sha256, entity)
+                    dup = self._find_duplicate(tx, rec)
             except ApiError:
                 raise exc from None
             raise self._duplicate_error(dup, rec) from exc
@@ -300,7 +331,7 @@ class BatchService:
                 raise ApiError(409, ErrorCode.EMPTY_BATCH, "승인할 레코드가 없습니다.")
             from app.batches.capacity import commit as commit_capacity
             commit = {"capacity": commit_capacity, "routing": commit_capacity, receipts.ENTITY: receipts.commit,
-                      "product": self._commit_products, "material": self._commit_materials, "bom": self._commit_bom,
+                      workbook_reference.ENTITY: workbook_reference.commit, "product": self._commit_products, "material": self._commit_materials, "bom": self._commit_bom,
                       "inventory": self._commit_inventory, "monthly_demand": self._commit_demand}[b.entity]
             written = commit(tx, batch_id, actor, records)
             if written != len(records):                   # 방어: 어긋나면 예외 → 전체 롤백

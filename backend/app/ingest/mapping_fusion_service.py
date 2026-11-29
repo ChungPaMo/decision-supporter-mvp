@@ -3,8 +3,10 @@ from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 import logging
+import re
 from threading import BoundedSemaphore
 
+from app.ingest.mapping import UNMAP_FIELD
 from app.ingest.parsing import Cell
 from app.ingest.table_mapping_policy import apply_table_policy
 from app.ingest.profiling import profile
@@ -26,7 +28,8 @@ MODEL_SLOT = BoundedSemaphore(1)
 
 
 def eligible(settings, parsed, dataset_id, entity):
-    return (settings.ai_mapping_fusion_enabled and dataset_id in settings.ai_mapping_fusion_datasets
+    return (settings.ai_mapping_fusion_enabled and (dataset_id in settings.ai_mapping_fusion_datasets
+            or re.fullmatch(r'UPLOAD-[A-F0-9]{32}', dataset_id))
             and parsed.format == 'xlsx' and parsed.table_selection is not None and entity in SCOPES
             and len(parsed.sheets) == 1 and 0 < len(parsed.sheets[0].header) <= MAX_COLUMNS
             and 0 < len(parsed.sheets[0].rows) <= MAX_ROWS)
@@ -103,13 +106,13 @@ def local_evidence(settings, parsed, baseline, stats=None):
         MODEL_SLOT.release()
 
 
-def as_suggestions(baseline, picks, observed, *, claims=None, verdicts=None):
+def as_suggestions(baseline, picks, observed, *, claims=None, verdicts=None, omitted_fields=()):
     local = baseline.sheets[0]
-    reserved = set(local.existing_mapping)
+    reserved = set(local.existing_mapping) | set(omitted_fields)
     columns = set(local.existing_mapping.values())
     updated = []
     for i, (column, field, evidence) in enumerate(zip(local.suggestions, picks, observed, strict=True)):
-        if column.col in columns or 'SOURCE_ROLE_CONTRADICTION_REQUIRES_REVIEW' in column.unresolved_reasons:
+        if column.col in columns or {'SOURCE_ROLE_CONTRADICTION_REQUIRES_REVIEW', 'COLUMN_EXCLUDED'}.intersection(column.unresolved_reasons):
             updated.append(column)
             continue
         reasons = list(column.unresolved_reasons)
@@ -140,9 +143,9 @@ def as_suggestions(baseline, picks, observed, *, claims=None, verdicts=None):
     return baseline.model_copy(update={'sheets': [local.model_copy(update={'suggestions': updated})]})
 
 
-def recommend_fusion(settings, parsed, baseline, stats):
+def recommend_fusion(settings, parsed, baseline, stats, omitted_fields=()):
     local = local_evidence(settings, parsed, baseline, stats)
-    return as_suggestions(baseline, local.free, local.observed) if local else baseline
+    return as_suggestions(baseline, local.free, local.observed, omitted_fields=omitted_fields) if local else baseline
 
 
 def external_decisions(settings, provider, source, requested, parsed, baseline, local, active):
@@ -232,7 +235,8 @@ def review_fusion(settings, provider, source, requested, parsed, baseline, *, fi
     if local is None:
         fallback = baseline if final_mapping else apply_table_policy(parsed, baseline, overrides)
         return AIMappingReply(baseline=fallback, status='UNAVAILABLE', issue='LOCAL_FUSION_UNAVAILABLE', strategy=METHOD)
-    enhanced = as_suggestions(baseline, local.free, local.observed)
+    omitted_fields = {field for field, ref in (overrides or {}).items() if ref == UNMAP_FIELD}
+    enhanced = as_suggestions(baseline, local.free, local.observed, omitted_fields=omitted_fields)
     visible_local = apply_table_policy(parsed, enhanced, overrides)
     reply = AIMappingReply(baseline=enhanced if final_mapping else visible_local, status='DISABLED', issue='FUSION_SOLAR_DISABLED', strategy=METHOD)
     if not settings.ai_mapping_fusion_solar_enabled:
@@ -267,7 +271,8 @@ def review_fusion(settings, provider, source, requested, parsed, baseline, *, fi
                                        'error_request_id': failure.request_id,
                                        'retry_after_seconds': failure.retry_after, 'run': run})
 
-    shadow = as_suggestions(baseline, picks, local.observed, claims=claims, verdicts=verdicts)
+    shadow = as_suggestions(baseline, picks, local.observed, claims=claims, verdicts=verdicts,
+                            omitted_fields=omitted_fields)
     visible = apply_table_policy(parsed, shadow, overrides)
     free = visible_local.sheets[0].suggestions
     candidates = []

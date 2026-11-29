@@ -58,7 +58,7 @@ def apply_table_policy(parsed, reply, overrides):
             reason = 'TRANSFORM_PERCENT: 백분율을 확인하고 소수 비율로 환산'
         if not any(index < len(row.cells) and (row.cells[index].value or '').strip() for row in sheet.rows):
             reason = 'EMPTY_COLUMN: 판단할 값이 없습니다'
-        if col.col in protected:
+        if col.col in protected or 'COLUMN_EXCLUDED' in col.unresolved_reasons:
             candidates.append(col)
             continue
         if reason:

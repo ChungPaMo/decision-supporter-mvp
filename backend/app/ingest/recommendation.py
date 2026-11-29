@@ -1,8 +1,8 @@
 """Rank reviewable candidates, preserving the existing mapper as the baseline."""
 from rapidfuzz.fuzz import ratio
 from contracts.interfaces.ingestion import ColumnSuggestion, MappingCandidate, MappingReply, MappingSheetReply
-from app.ingest.mapping import ENTITY_FIELDS, map_sheet, norm_header
-from app.ingest.parsing import FileError, ParsedFile
+from app.ingest.mapping import ENTITY_FIELDS, UNMAP_FIELD, check_core_overrides, excluded_columns, map_sheet, norm_header
+from app.ingest.parsing import FileError, ParsedFile, col_letter
 from app.ingest.profiling import ScopedMaster, profile
 
 LEXICAL_CUTOFF = 0.60  # Candidate retrieval only. Never a probability or acceptance threshold.
@@ -60,8 +60,8 @@ def compatible(field, header, column):
 def recommend(parsed: ParsedFile, entity: str, dataset_id: str, master: ScopedMaster | None = None, overrides=None, *, settings=None):
     if entity not in ENTITY_FIELDS:
         raise FileError('UNSUPPORTED_ENTITY', 'Profiling mapping supports product/material/monthly_demand/BOM/inventory only.')
-    if set(overrides or {}) - set(ENTITY_FIELDS[entity]):
-        raise FileError('BAD_COLUMN_OVERRIDES', 'Unknown target in column overrides.')
+    check_core_overrides(overrides, entity)
+    omitted = excluded_columns(overrides)
     analysis = profile(parsed, dataset_id, master)
     result = []
     for sheet, stats in zip(parsed.sheets, analysis.sheets):
@@ -69,10 +69,16 @@ def recommend(parsed: ParsedFile, entity: str, dataset_id: str, master: ScopedMa
         holds = [hold.code + ':' + (hold.field or '') for hold in baseline.holds]
         suggestions = []
         for header, column in zip(sheet.header, stats.columns):
+            if col_letter(header.col) in omitted:
+                suggestions.append(ColumnSuggestion(col=header.col, source_column=header.display[:200],
+                                                    suggestions=[], unresolved_reasons=['COLUMN_EXCLUDED']))
+                continue
             ranked, rejected = [], []
             contradicted_selection = False
             labels = {norm_header(label) for label in header.labels}
             for field, spec in ENTITY_FIELDS[entity].items():
+                if (overrides or {}).get(field) == UNMAP_FIELD:
+                    continue
                 mapped = baseline.fields.get(field)
                 vocabulary = VOCABULARY[entity][field]
                 exact = vocabulary['standard'] in labels
@@ -127,10 +133,12 @@ def recommend(parsed: ParsedFile, entity: str, dataset_id: str, master: ScopedMa
                                        suggestions=suggestions, holds=sorted(set(holds))))
     reply = MappingReply(dataset_id=dataset_id, entity=entity, source_sha256=parsed.sha256,
                          master_scope=master.dataset_id if master else None, master_digest=analysis.master_digest, sheets=result,
-                         table_selection=parsed.table_selection)
+                         table_selection=parsed.table_selection,
+                         target_fields={field: spec["required"] for field, spec in ENTITY_FIELDS[entity].items()})
     if settings is not None and settings.ai_mapping_fusion_enabled:
         from app.ingest.mapping_fusion_service import eligible, recommend_fusion
 
         if eligible(settings, parsed, dataset_id, entity):
-            return recommend_fusion(settings, parsed, reply, analysis.sheets[0].columns)
+            return recommend_fusion(settings, parsed, reply, analysis.sheets[0].columns,
+                                    (field for field, ref in (overrides or {}).items() if ref == UNMAP_FIELD))
     return reply

@@ -11,7 +11,10 @@ import json
 import uuid
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, insert, text
+
+from app.dataset_schema_v4 import SCOPE_INDEX
+from app.models import WorkbookReferenceRecord
 from sqlalchemy.exc import DBAPIError, IntegrityError, InterfaceError, OperationalError
 
 from app.batches.repository import (
@@ -49,6 +52,32 @@ class SqlBatchTx:
         row = self.c.execute(text(f"SELECT {_COLS} FROM import_batch WHERE source_sha256 = :s AND entity = :e AND status <> 'REJECTED'"),
                              {"s": sha256, "e": entity}).first()
         return _rec(row) if row else None
+
+    def find_live_reference(self, sha256: str, selection: dict) -> BatchRecord | None:
+        row = self.c.execute(text(f"""SELECT {_COLS} FROM import_batch WHERE source_sha256=:sha
+            AND entity='workbook_reference' AND status <> 'REJECTED'
+            AND validation_result->'table_selection'=CAST(:selection AS jsonb)"""),
+            {'sha': sha256, 'selection': json.dumps(selection)}).first()
+        return _rec(row) if row else None
+
+    def insert_workbook_references(self, batch_id, records):
+        dataset = self.get_batch(batch_id).dataset_id
+        values = [dict(dataset_id=dataset, batch_id=batch_id, document_kind=row.document_kind,
+            reference_kind=row.reference_kind, source_sheet=row.location.sheet, source_row=row.location.row,
+            source_row_sha256=row.source_row_sha256, values_json=row.values,
+            periods=[period.model_dump() for period in row.periods]) for row in records]
+        table = WorkbookReferenceRecord.__table__
+        written = self.c.execute(insert(table).returning(table.c.source_row), values).scalars()
+        return sum(1 for _ in written)
+
+    def list_workbook_references(self, batch_id, limit, offset):
+        params = {'batch': batch_id, 'limit': limit, 'offset': offset}
+        total = self.c.execute(text("""SELECT count(*) FROM workbook_reference_record AS r
+            JOIN import_batch AS b USING(batch_id) WHERE batch_id=:batch AND b.status='APPROVED'"""), params).scalar_one()
+        rows = self.c.execute(text("""SELECT r.*, b.source_sha256 FROM workbook_reference_record AS r
+            JOIN import_batch AS b USING(batch_id) WHERE batch_id=:batch AND b.status='APPROVED'
+            ORDER BY source_sheet, source_row LIMIT :limit OFFSET :offset"""), params).mappings()
+        return [dict(row) for row in rows], total
 
     def insert_batch(self, rec: BatchRecord, content: bytes) -> None:
         self.c.execute(text(
@@ -251,7 +280,7 @@ class SqlBatchRepository:
                 schema = schema_for(self.dataset_id)
                 # LIKE INCLUDING INDEXES generates a different name for the cloned partial index.
                 index = "uq_batch_live_entity_sha" if schema == "public" else "import_batch_entity_source_sha256_idx"
-                if (diagnostics.schema_name, diagnostics.table_name, diagnostics.constraint_name) == (schema, "import_batch", index):
+                if (diagnostics.schema_name, diagnostics.table_name) == (schema, "import_batch") and diagnostics.constraint_name in {index, SCOPE_INDEX}:
                     raise DuplicateBatchError() from exc
             raise RepositoryError(type(original).__name__) from exc
         except (OperationalError, InterfaceError) as exc:

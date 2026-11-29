@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
 import json
 from typing import Literal
@@ -13,8 +14,9 @@ from pydantic import BaseModel, Field
 from contracts.interfaces.receipts import ReceiptRevisionInput
 from contracts.interfaces.xlsx import XlsxTableSelection
 
-from app.ingest.mapping import map_sheet
-from app.ingest.parsing import ParsedFile, parse_file
+from app.ingest.reference_profiles import ReferenceKind
+from app.ingest.mapping import FieldMapping, SUPPLEMENT_FIELDS, SUPPLEMENT_PREFIX, VALIDATED_ROWS, check_core_overrides, map_sheet
+from app.ingest.parsing import Cell, FileError, HeaderCol, ParsedFile, RawRow, parse_file
 from app.ingest.validation import MasterData, MaterialRecord, ProductRecord, Record, validate_materials, validate_products, validate_sheet
 from app.ingest.validation_supply import BomLineRecord, InventoryRecord, validate_bom, validate_inventory
 
@@ -128,6 +130,21 @@ class ReceiptRevisionRecordOut(ReceiptRevisionInput):
     source_row_sha256: str = Field(pattern=r'^[0-9a-f]{64}$')
 
 
+class ReferencePeriodOut(BaseModel):
+    period_label: str
+    source_col: int
+    value: str
+
+
+class ReferenceRecordOut(BaseModel):
+    reference_kind: ReferenceKind
+    document_kind: Literal['BOM', 'MPS', 'MRP', 'RCCP', 'CRP', 'MES', 'ERP']
+    values: dict[str, str]
+    periods: list[ReferencePeriodOut]
+    location: LocationOut
+    source_row_sha256: str = Field(pattern=r'^[0-9a-f]{64}$')
+
+
 class SheetOut(BaseModel):
     name: str
     status: Literal["MAPPED", "HOLD", "IGNORED"]
@@ -140,7 +157,7 @@ class SheetOut(BaseModel):
     error_rows: int
     valid_records: int
     issues: list[IssueOut]
-    records: list[RecordOut | ProductRecordOut | MaterialRecordOut | BomLineRecordOut | InventoryRecordOut | CapacityRecordOut | ReceiptRevisionRecordOut]
+    records: list[RecordOut | ProductRecordOut | MaterialRecordOut | BomLineRecordOut | InventoryRecordOut | CapacityRecordOut | ReceiptRevisionRecordOut | ReferenceRecordOut]
     issues_total: int | None = None      # 응답이 잘렸을 때 전체 건수 (issues/records 는 앞부분만 담길 수 있음)
     records_total: int | None = None
 
@@ -191,14 +208,97 @@ def _record_out(r):
                      unit=r.unit, location=_loc(r.location), review_required=r.review_required)
 
 
+def apply_supplements(sheet, mapping, overrides, entity):
+    values = {field: (overrides or {}).get(SUPPLEMENT_PREFIX + field, '').strip()
+              for field in sorted(SUPPLEMENT_FIELDS.get(entity, ())) if field not in mapping.fields}
+    values = {field: value for field, value in values.items() if value and (overrides or {}).get(field) != '@unmapped'}
+    if not values:
+        return sheet
+    headers = []
+    for column, field in enumerate(values, sheet.header[-1].col + 1):
+        mapping.fields[field] = FieldMapping(field, column, field, 'USER_OVERRIDE', False)
+        headers.append(HeaderCol(column, field))
+    mapping.holds[:] = [hold for hold in mapping.holds if hold.field not in values or hold.code != 'REQUIRED_FIELD_MISSING']
+    if not mapping.holds and sheet.rows:
+        mapping.status = 'MAPPED'
+    cells = [Cell(value, 'text') for value in values.values()]
+    return replace(sheet, width=sheet.width + len(cells), header=[*sheet.header, *headers],
+                   rows=[replace(row, cells=[*row.cells, *cells]) for row in sheet.rows])
+
+
+def approved_subset(preview, specification, source_rows=None):
+    """Use only independently validated master rows; never choose between conflicting entries."""
+    if (preview.file.meta.get('conversion', {}).get('workflow') != 'mixed'
+            or preview.status != 'HAS_ERRORS' or len(preview.sheets) != 1):
+        raise FileError('BAD_COLUMN_OVERRIDES', 'Partial row selection needs a mixed master with conflicting repeated codes.')
+    sheet = preview.sheets[0]
+    kind = preview.entity.upper()
+    duplicate = f'DUPLICATE_{kind}_ID'
+    row_errors = {duplicate, f'EXISTING_{kind}_CONFLICT', 'EXISTING_NAME_CONFLICT'}
+    errors = [issue for issue in sheet.issues if issue.severity == 'ERROR']
+    if any(issue.code not in row_errors or issue.location is None for issue in errors):
+        raise FileError('BAD_COLUMN_OVERRIDES', 'Other validation errors require manual review.')
+    try:
+        rows = {int(row) for row in specification.split(',')} if len(specification) <= 200 else set()
+    except ValueError:
+        rows = set()
+    available = {record.location.row: record for record in sheet.records}
+    confirmed = {issue.location.row for issue in sheet.issues
+                 if issue.code == f'{kind}_ALREADY_REGISTERED' and issue.location is not None}
+    blocked = {issue.location.row for issue in errors}
+    master_conflicts = {issue.location.row for issue in errors if issue.code != duplicate}
+    deferred = rows & blocked
+    if (not rows or not rows <= (available.keys() | confirmed | master_conflicts)
+            or deferred and (source_rows is None or not rows <= source_rows or not deferred <= master_conflicts)):
+        raise FileError('BAD_COLUMN_OVERRIDES', 'Selected master rows are not valid under the current source and approved references.')
+    # Values already approved and proven identical do not create a second record.
+    requested = rows - deferred
+    rows &= available.keys()
+    if deferred and not rows:
+        raise FileError('BAD_COLUMN_OVERRIDES', '선택한 원본 행이 기존 승인 마스터와 충돌합니다. 기존 값을 유지합니다.')
+    sheet.records = [available[row] for row in sorted(rows)]
+    sheet.issues = [issue for issue in sheet.issues if issue.severity != 'ERROR' and
+                    (issue.location is None or issue.location.row in requested)]
+    sheet.issues.extend(IssueOut(severity='WARNING', code='MASTER_ROW_DEFERRED',
+                                 message='기존 승인 마스터와 값이 달라 이 원본 행은 사용자 확인에 남깁니다.',
+                                 field=issue.field, location=issue.location, raw_value=issue.raw_value)
+                        for issue in errors if issue.location.row in deferred)
+    sheet.data_rows = len(requested)
+    sheet.valid_records = len(rows)
+    sheet.error_rows = 0
+    sheet.holds = []
+    preview.file.meta['conversion']['selected_source_rows'] = sorted(rows)
+    if already_approved := sorted(requested - rows):
+        preview.file.meta['conversion']['already_approved_source_rows'] = already_approved
+    if deferred:
+        preview.file.meta['conversion']['deferred_master_conflict_rows'] = sorted(deferred)
+    preview.status = 'READY_FOR_APPROVAL'
+    preview.blocking_error_count = 0
+    preview.warning_count = len(sheet.issues)
+    return preview
+
+
 def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", default_unit: str | None = None,
                 column_overrides: dict[str, str] | None = None, sheet: str | None = None, master: MasterData | None = None,
-                *, table_selection: XlsxTableSelection | None = None) -> PreviewOut:
+                *, table_selection: XlsxTableSelection | None = None, parsed: ParsedFile | None = None) -> PreviewOut:
     """FileError 는 그대로 올라간다(API 가 변환). master 를 주면 승인된 제품 마스터와도 대조한다."""
     if entity not in ENTITIES:
         raise ValueError(f"지원하지 않는 entity: {entity}")
-    if table_selection is None:
-        parsed: ParsedFile = parse_file(filename, data)
+    check_core_overrides(column_overrides, entity)
+    if column_overrides and VALIDATED_ROWS in column_overrides:
+        picks = {key: value for key, value in column_overrides.items() if key != VALIDATED_ROWS}
+        full = run_preview(filename, data, entity, default_unit, picks, sheet, master,
+                           table_selection=table_selection, parsed=parsed)
+        source_rows = None
+        concurrent_conflicts = {f'EXISTING_{entity.upper()}_CONFLICT', 'EXISTING_NAME_CONFLICT'}
+        if master is not None and any(issue.code in concurrent_conflicts for tab in full.sheets for issue in tab.issues):
+            original = run_preview(filename, data, entity, default_unit, picks, sheet, table_selection=table_selection, parsed=parsed)
+            source_rows = {record.location.row for tab in original.sheets for record in tab.records}
+        return approved_subset(full, column_overrides[VALIDATED_ROWS], source_rows)
+    if parsed is not None:
+        parsed = replace(parsed, meta=dict(parsed.meta))
+    elif table_selection is None:
+        parsed = parse_file(filename, data)
     else:
         from app.ingest.xlsx_layout import parse_selected_xlsx
 
@@ -210,10 +310,9 @@ def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", defa
             continue
         if table_selection:
             from app.ingest.business_conversion import prepare_table
-            from dataclasses import replace
-            from app.ingest.parsing import Cell, RawRow
 
             ps, m = prepare_table(parsed, data, ps, entity, column_overrides, master)
+            ps = apply_supplements(ps, m, column_overrides, entity)
             # Validators use absolute source column numbers for issues and row lookup.
             offset = table_selection.first_col - 1
             if offset:
@@ -221,6 +320,7 @@ def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", defa
                              rows=[RawRow(r.row, [Cell(None, 'empty')] * offset + r.cells) for r in ps.rows])
         else:
             m = map_sheet(ps, column_overrides, entity)
+            ps = apply_supplements(ps, m, column_overrides, entity)
         v = VALIDATORS[entity](ps, m, default_unit, master) if m.status == "MAPPED" else None
         if v is not None and table_selection:
             for issue in v.issues:

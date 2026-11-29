@@ -92,6 +92,7 @@ class MappingReply(StrictModel):
     master_scope: DatasetId | None
     master_digest: str | None
     sheets: list[MappingSheetReply]
+    target_fields: dict[str, bool] = Field(default_factory=dict, description="Registration fields and whether a source is required.")
     table_selection: XlsxTableSelection | None = Field(default=None, exclude_if=lambda value: value is None)
     ai_review: MappingAIReviewStatus | None = Field(default=None, exclude_if=lambda value: value is None)
     saved_rule_storage: Literal['NOT_IMPLEMENTED'] = 'NOT_IMPLEMENTED'

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, failure, FeasSt, forecastLabel, forecastMonths, go, Icon, monthLabel, Name, Notice, num, pctText, shortMonth, when } from '../app/core';
 import { demandOf, groupIssues, loadGrid, Names, planMonths, planProducts, PlanResult, PlanSummary, summarizePlan, sumMonth, useLoad } from '../app/data';
 import { HeatLegend, LoadMap, Num, ShortLegend, ShortMap } from '../app/widgets';
+import { readWorkspaceSession, writeWorkspaceSession } from '../app/workspaceDrafts';
+import { useProductionStore } from '../store/productionStore';
 import { apiClient } from '../services/api';
 import { ForecastExecution, ForecastExecutionSummary } from '../types/engine';
 import { PlanExecutionDetail } from '../types/modules';
@@ -24,22 +26,31 @@ function parentCommand(e: PlanExecutionDetail) {
     horizon_months: c?.horizon_months ?? e.horizon_months ?? planMonths(e.result_snapshot).length, as_of_date: c?.as_of_date ?? e.as_of_date };
 }
 
-export default function PlanPage({ focus, pick, startMonth, startPlan, names, onChanged }: { focus?: string; pick?: CellPick; startMonth?: string; startPlan?: string; names: Names; onChanged: () => void }) {
+export default function PlanPage({ active, missingApproved, focus, pick, startMonth, startExecution, startPlan, names, onChanged }: { active: boolean; missingApproved: string[]; focus?: string; pick?: CellPick; startMonth?: string; startExecution?: string; startPlan?: string; names: Names; onChanged: () => void }) {
   const base = useLoad(async () => {
-    const [forecasts, plans, capacity] = await Promise.all([apiClient.forecastHistory(50, 0), apiClient.planExecutions(50, 0), apiClient.approvedData('capacity').catch(() => [] as Array<Record<string, unknown>>)]);
+    const [forecasts, capacity] = await Promise.all([apiClient.forecastHistory(50, 0),
+      apiClient.approvedData('capacity').then(rows => ({ rows, error: '' }))
+        .catch(e => ({ rows: [], error: failure(e) }))]);
     const budgets: Record<string, { regular: number; overtime: number }> = {};
-    for (const row of capacity) if (row.section === 'hours_budgets' && row.resource_id && row.period) budgets[`${String(row.resource_id)}.${String(row.period).slice(0, 7)}`] = { regular: Number(row.regular_hours ?? 0), overtime: Number(row.overtime_hours_limit ?? 0) };
-    return { forecasts: forecasts.items.filter((f) => f.status === 'OK' || f.status === 'PARTIAL'), plans: plans.items, budgets };
+    for (const row of capacity.rows) if (row.section === 'hours_budgets' && row.resource_id && row.period) budgets[`${String(row.resource_id)}.${String(row.period).slice(0, 7)}`] = { regular: Number(row.regular_hours ?? 0), overtime: Number(row.overtime_hours_limit ?? 0) };
+    return { forecasts: forecasts.items.filter((f) => f.status === 'OK' || f.status === 'PARTIAL'), budgets, capacityError: capacity.error };
   });
   const forecasts = base.data?.forecasts ?? [];
-  const stored = base.data?.plans ?? [];
-  const [forecastId, setForecastId] = useState(focus ?? '');
+
+  const workspace = useProductionStore(state => state.datasetId);
+  const [saved] = useState(() => readWorkspaceSession<{
+    forecastId: string; month: string; span: number; executionId?: string; saveAltId?: string;
+    planId: string; multiplier: number; overtime: Record<string, string>; receipts: Record<string, string>;
+    draft: PlanResult | null; alt: PlanResult | null; showAlt: boolean; appliedOverrides: Record<string, string>;
+  }>(workspace, 'plan'));
+  const [restoreId, setRestoreId] = useState(startExecution ?? (focus && focus !== saved?.forecastId ? undefined : saved?.executionId));
+  const [forecastId, setForecastId] = useState(focus ?? saved?.forecastId ?? '');
   const [forecastDetail, setForecastDetail] = useState<ForecastExecution | null>(null);
-  const [month, setMonth] = useState(startMonth ?? '');
+  const [month, setMonth] = useState(startMonth ?? saved?.month ?? '');
   const [execution, setExecution] = useState<PlanExecutionDetail | null>(null);
   const [alt, setAlt] = useState<PlanResult | null>(null);
   const [showAlt, setShowAlt] = useState(false);
-  const [planId, setPlanId] = useState(startPlan ?? '');
+  const [planId, setPlanId] = useState(startPlan ?? saved?.planId ?? '');
   const [view, setView] = useState<'load' | 'products' | 'materials'>('load');
   const [cell, setCell] = useState<CellPick | null>(null);
   const [pending, setPending] = useState<CellPick | null>(pick ?? null);   // 홈에서 들고 온 칸. 계획이 뜨면 한 번 연다.
@@ -48,40 +59,106 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
   const [multiplier, setMultiplier] = useState(1);
   const [overtime, setOvertime] = useState<Record<string, string>>({});
   const [otHours, setOtHours] = useState('40');
-  const [span, setSpan] = useState(0);                                       // 0 = 예측이 덮는 마지막 달까지
+  const [span, setSpan] = useState(saved?.span ?? 0);                                       // 0 = 예측이 덮는 마지막 달까지
   const [draft, setDraft] = useState<PlanResult | null>(null);              // 저장하지 않은 미리보기
   const [receipts, setReceipts] = useState<Record<string, string>>({});     // receipt_key → 바꿀 입고 수량
   const [appliedOverrides, setAppliedOverrides] = useState<Record<string, string>>({});
   const [savedAlt, setSavedAlt] = useState('');                              // 그 조건으로 저장한 계획 실행
 
+  useEffect(() => { if (active) void base.reload(); }, [active]);
+  const handledRoute = useRef({ focus, startMonth, startExecution, startPlan, pick });
+  useEffect(() => {
+    const previous = handledRoute.current;
+    if (focus && focus !== previous.focus) setForecastId(focus);
+    if (startMonth && startMonth !== previous.startMonth) setMonth(startMonth);
+    if (startExecution !== previous.startExecution) setRestoreId(startExecution);
+    if (startPlan && startPlan !== previous.startPlan) setPlanId(startPlan);
+    if (pick && (pick.id !== previous.pick?.id || pick.kind !== previous.pick?.kind || pick.month !== previous.pick?.month)) {
+      setPending(pick); setCell(null);
+    }
+    handledRoute.current = { focus, startMonth, startExecution, startPlan, pick };
+  }, [focus, startMonth, startExecution, startPlan, pick]);
+
   const forecast: ForecastExecutionSummary | undefined = forecasts.find((f) => f.execution_id === forecastId);
   const months = forecast ? forecastMonths(forecast) : [];
-  useEffect(() => { if (!forecastId && forecasts.length) setForecastId(forecasts[0].execution_id); }, [forecasts, forecastId]);
+
   useEffect(() => { if (months.length && !months.includes(month)) setMonth(months[0]); }, [months, month]);
   // 계획 기간은 시작 달부터 예측이 있는 달까지만 고를 수 있다. 예측이 없는 달을 넣으면 서버가 409 로 거절한다.
   const maxSpan = months.includes(month) ? Math.min(12, months.length - months.indexOf(month)) : 0;
   const horizon = span && span <= maxSpan ? span : maxSpan;
-  useEffect(() => { setForecastDetail(null); if (forecastId) void apiClient.getForecast(forecastId).then(setForecastDetail).catch(() => undefined); }, [forecastId]);
+  useEffect(() => {
+    let active = true;
+    setForecastDetail(null);
+    if (forecastId) void apiClient.getForecast(forecastId).then(detail => { if (active) setForecastDetail(detail); })
+      .catch(e => { if (active) setMessage({ tone: 'bad', text: failure(e) }); });
+    return () => { active = false; };
+  }, [forecastId]);
+
+  const [coverage, setCoverage] = useState('');
+  useEffect(() => {
+    let active = true;
+    setCoverage('');
+    if (forecastDetail?.execution_id === forecastId && month && horizon) {
+      const labels: Record<string, string> = { materials: '자재', bom: '제품 구성표', inventory: '재고',
+        resources: '설비·인력', hours_budgets: '가동 시간', routing: '공정 순서', scheduled_receipts: '예정 입고' };
+      const productIds = [...new Set(forecastDetail.result?.forecasts.map(r => r.product_id))].sort();
+      if (productIds.length) void apiClient.planningInputs({ forecast_execution_id: forecastId, product_ids: productIds,
+        target_month: month, horizon_months: horizon, as_of_date: forecastDetail.parameters.trained_until }).then(reply => {
+        const gaps = Object.entries(reply.inputs).filter(([, input]) => !input.ready);
+        if (active && gaps.length) setCoverage('선택 기간에 보완할 자료 · ' + gaps.map(([key, input]) =>
+          `${labels[key] ?? key} (승인 입력 ${input.row_count}행)`).join(' · '));
+      }).catch(e => { if (active) setCoverage('계획 입력 확인 · ' + failure(e)); });
+    }
+    return () => { active = false; };
+  }, [forecastDetail, forecastId, month, horizon]);
 
   const adopt = (detail: PlanExecutionDetail) => {
     setExecution(detail); setDraft(null); setAlt(null); setShowAlt(false); setOvertime({}); setReceipts({}); setSavedAlt(''); setAppliedOverrides({}); setMultiplier(1); setCell(null);
     const plans = detail.result_snapshot.plans;
     setPlanId((id) => (plans.some((p) => p.plan_id === id) ? id : (plans.find((p) => p.feasibility !== 'INFEASIBLE') ?? plans[0])?.plan_id ?? ''));
   };
-  // 같은 예측·같은 달로 저장된 계획이 있으면 다시 계산하지 않고 불러온다.
+  const restored = useRef(false);
   useEffect(() => {
     if (!forecastId || !month || !horizon) return;
-    const found = stored.find((p) => p.forecast_execution_id === forecastId && p.target_month === month && (p.horizon_months === undefined || p.horizon_months === horizon) && p.scenario_type === 'BASE' && p.status !== 'FAILED');
-    setDraft(null);
-    if (!found) { setExecution(null); setAlt(null); return; }
-    if (found.execution_id === execution?.execution_id) return;
-    void apiClient.getPlanExecution(found.execution_id).then(adopt).catch((e) => setMessage({ tone: 'bad', text: failure(e) }));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forecastId, month, horizon, stored]);
+    let current = true;
+    const matchesSaved = !restored.current && saved?.forecastId === forecastId && saved.month === month
+      && (saved.span === 0 || saved.span === horizon);
+    const restoreView = () => {
+      if (!matchesSaved || !saved) return;
+      setDraft(saved.draft); setAlt(saved.alt); setShowAlt(saved.showAlt);
+      setAppliedOverrides(saved.appliedOverrides); setMultiplier(saved.multiplier);
+      setOvertime(saved.overtime); setReceipts(saved.receipts); setSavedAlt(saved.saveAltId ?? '');
+    };
+    if (!restoreId) {
+      setExecution(null); setAlt(null); setDraft(null); setShowAlt(false);
+      restoreView();
+      restored.current = true;
+    } else {
+      void apiClient.getPlanExecution(restoreId).then(detail => {
+        if (!current) return;
+        if (detail.forecast_execution_id === forecastId && detail.target_month === month
+            && parentCommand(detail).horizon_months === horizon) {
+          adopt(detail);
+          restoreView();
+        } else {
+          setExecution(null); setDraft(null); setAlt(null); setShowAlt(false);
+        }
+        restored.current = true;
+      }).catch(e => { if (current) setMessage({ tone: 'bad', text: failure(e) }); });
+    }
+    return () => { current = false; };
+  }, [forecastId, month, horizon, restoreId]);
+
+  useEffect(() => {
+    if (restored.current) writeWorkspaceSession(workspace, 'plan', {
+      forecastId, month, span, executionId: execution?.execution_id, saveAltId: savedAlt,
+      planId, multiplier, overtime, receipts, draft, alt, showAlt, appliedOverrides,
+    });
+  }, [workspace, forecastId, month, span, execution, savedAlt, planId, multiplier, overtime, receipts, draft, alt, showAlt, appliedOverrides]);
 
   // 기준 계획의 요청. 기간(horizon_months)을 항상 명시한다.
   async function command() {
-    const detail = forecastDetail ?? await apiClient.getForecast(forecast!.execution_id);
+    const detail = forecastDetail?.execution_id === forecast!.execution_id ? forecastDetail : await apiClient.getForecast(forecast!.execution_id);
     const products = [...new Set((detail.result?.forecasts ?? []).map((r) => r.product_id))].sort();
     return { forecast_execution_id: forecast!.execution_id, product_ids: products, target_month: month, horizon_months: horizon, as_of_date: forecast!.parameters.trained_until };
   }
@@ -176,14 +253,17 @@ export default function PlanPage({ focus, pick, startMonth, startPlan, names, on
     <section className="panel"><div className="body">
       {forecasts.length === 0 ? <Empty action={<button type="button" className="btn primary sm" onClick={() => go('forecast')}>수요 예측하러 가기</button>}>{base.loading ? '읽는 중…' : '먼저 수요 예측을 실행해야 합니다.'}</Empty> :
         <div className="formrow">
-          <label className="field" style={{ flex: '2 1 300px' }}>어떤 예측으로 계획을 세울까요<select value={forecastId} onChange={(e) => setForecastId(e.target.value)}>{forecasts.map((f) => <option key={f.execution_id} value={f.execution_id}>{forecastLabel(f)} · {when(f.created_at)} 실행</option>)}</select></label>
-          <div className="field" style={{ flex: '2 1 260px' }}>계획을 시작할 달 <div className="chips">{months.map((m) => <button key={m} type="button" className="chip" aria-pressed={m === month} onClick={() => setMonth(m)}>{monthLabel(m)}</button>)}</div></div>
-          <label className="field" style={{ flex: '0 1 120px' }}>계획 기간<select value={horizon} disabled={!maxSpan} onChange={(e) => setSpan(Number(e.target.value))}>{Array.from({ length: maxSpan }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}개월</option>)}</select></label>
+          <label className="field" style={{ flex: '2 1 300px' }}>어떤 예측으로 계획을 세울까요<select value={forecastId} onChange={(e) => { setRestoreId(undefined); setForecastId(e.target.value); }}><option value="">예측 선택</option>{forecasts.map((f) => <option key={f.execution_id} value={f.execution_id}>{forecastLabel(f)} · {when(f.created_at)} 실행</option>)}</select></label>
+          <div className="field" style={{ flex: '2 1 260px' }}>계획을 시작할 달 <div className="chips">{months.map((m) => <button key={m} type="button" className="chip" aria-pressed={m === month} onClick={() => { setRestoreId(undefined); setMonth(m); }}>{monthLabel(m)}</button>)}</div></div>
+          <label className="field" style={{ flex: '0 1 120px' }}>계획 기간<select value={horizon} disabled={!maxSpan} onChange={(e) => { setRestoreId(undefined); setSpan(Number(e.target.value)); }}>{Array.from({ length: maxSpan }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}개월</option>)}</select></label>
           {!execution && <button type="button" className="btn lg" disabled={busy || !forecast || !horizon} title="저장하지 않고 결과만 봅니다" onClick={() => void preview()}>미리보기</button>}
           <button type="button" className={`btn lg${execution ? '' : ' primary'}`} disabled={busy || !forecast || !horizon} onClick={() => void calculate()}>{busy ? '계산 중…' : execution ? '저장된 계획 다시 계산' : '계획 계산하기'}<Icon name="play" /></button>
         </div>}
+      {coverage && <Notice tone="warn">{coverage}</Notice>}
+      {!!missingApproved.length && <Notice tone="warn">승인된 배치가 0건인 자료 · {missingApproved.join(' · ')}</Notice>}
       {forecast && <p className="small">{monthLabel(forecast.parameters.trained_until.slice(0, 7))} 말까지의 자료로 만든 예측입니다. 계획도 그 시점에 알고 있던 재고만 씁니다.{execution ? ` 이 계획은 ${monthLabel(execution.target_month)}부터 ${parentCommand(execution).horizon_months}개월 치이며 ${when(execution.created_at)} 저장됐습니다.` : draft ? ' 지금 보이는 결과는 저장하지 않은 미리보기입니다.' : horizon ? ` ${monthLabel(month)}부터 ${horizon}개월 치를 계산합니다.` : ''}</p>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {base.data?.capacityError && <Notice tone="warn">생산능력 조회 · {base.data.capacityError}</Notice>}
       {base.error && <Notice tone="bad">{base.error}</Notice>}
     </div></section>
 

@@ -12,7 +12,8 @@ from app.batches.repository import ApprovedBom, ApprovedDemand, ApprovedInventor
 from app.batches.service import approval_blockers
 from app.contracts import BatchStatus, SourceType
 from app.errors import ErrorCode
-from app.ingest.pipeline import PreviewOut
+from app.ingest.pipeline import PreviewOut, ReferencePeriodOut
+from app.ingest.reference_profiles import ReferenceKind
 
 
 class Blocker(BaseModel):
@@ -36,7 +37,7 @@ class BatchSettings(BaseModel):
 class BatchSummary(BaseModel):
     dataset_id: str = "TISSUE-LEGACY"
     batch_id: uuid.UUID
-    entity: Literal["monthly_demand", "product", "material", "bom", "inventory", "capacity", "routing", "scheduled_receipt"]
+    entity: Literal["monthly_demand", "product", "material", "bom", "inventory", "capacity", "routing", "scheduled_receipt", "workbook_reference"]
     status: BatchStatus = Field(description="MAPPING_HOLD → 열 지정 필요 / HAS_ERRORS → 원본 수정 후 재업로드 / READY_FOR_APPROVAL → 승인 가능 / APPROVED, REJECTED → 최종")
     source_type: SourceType
     source_note: str | None
@@ -63,6 +64,26 @@ class BatchDetail(BatchSummary):
 
 class BatchPage(BaseModel):
     items: list[BatchSummary]
+    total: int
+    limit: int
+    offset: int
+
+
+class WorkbookReferenceItem(BaseModel):
+    dataset_id: str
+    batch_id: uuid.UUID
+    document_kind: str
+    reference_kind: ReferenceKind
+    source_sheet: str
+    source_row: int
+    source_sha256: str
+    source_row_sha256: str
+    values_json: dict[str, str]
+    periods: list[ReferencePeriodOut]
+
+
+class WorkbookReferencePage(BaseModel):
+    items: list[WorkbookReferenceItem]
     total: int
     limit: int
     offset: int

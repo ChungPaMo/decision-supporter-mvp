@@ -2,7 +2,7 @@ import { BatchDetail, BatchSummary, Entity, Page, ValidationResult } from '../ty
 import { ForecastExecution, ForecastExecutionSummary, ForecastRunParameters, ForecastRunReply } from '../types/engine';
 import { ClassificationResult, DatasetDetail, PlanCandidate, PlanDecisionEvent, PlanDecisionRequest, PlanExecutionCommand, PlanExecutionDetail, PlanExecutionReply, PlanExecutionSummary, PlanningReply, ReceiptPage } from '../types/modules';
 import { useProductionStore } from '../store/productionStore';
-import { ClassifiedMappingReply, MappingReply, ProfileReply, SalesTransformPolicy, TransformationDetail, TransformationSummary, TransformReply, XlsxLayoutReply, XlsxTableSelection } from '../types/ingestion';
+import { DBMatchReply, ClassifiedMappingReply, MappingReply, ProfileReply, SalesTransformPolicy, TransformationDetail, TransformationSummary, TransformReply, XlsxLayoutReply, XlsxTableSelection } from '../types/ingestion';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
@@ -34,17 +34,34 @@ class ApiClient {
     return form;
   }
 
+  async matchDocument(file: File, category: string, options: {
+    id?: string; entity?: Entity; selection?: XlsxTableSelection | null; overrides?: Record<string, string>;
+    defaultUnit?: string; includeMapping?: boolean;
+  } = {}): Promise<DBMatchReply> {
+    const form = this.assistForm(file, false, options.selection);
+    form.append('category', category);
+    if (options.id) {
+      form.append('match_id', options.id);
+      if (!options.entity && !options.selection) form.append('external_review', 'true');
+    }
+    if (options.entity) form.append('entity', options.entity);
+    if (options.overrides) form.append('column_overrides', JSON.stringify(options.overrides));
+    if (options.defaultUnit) form.append('default_unit', options.defaultUnit);
+    if (options.includeMapping === false) form.append('include_mapping', 'false');
+    return this.request('POST', '/ingest/db-match', { formData: form });
+  }
+
   // XLSX 시트 목록과 셀 미리보기 창. sheet 를 생략하면 목록만 받는다.
-  async xlsxLayout(file: File, view?: { sheet: string; row_start: number; row_limit: number; col_start: number; col_limit: number; detect_tables?: boolean }): Promise<XlsxLayoutReply> {
+  async xlsxLayout(file: File, view?: { sheet: string; row_start: number; row_limit: number; col_start: number; col_limit: number; detect_tables?: boolean }, detectWorkbook = false): Promise<XlsxLayoutReply> {
     const form = new FormData();
     form.append('file', file);
-    const query = view ? `?${new URLSearchParams(Object.entries(view).map(([key, value]) => [key, String(value)]))}` : '';
+    const query = view ? `?${new URLSearchParams(Object.entries(view).map(([key, value]) => [key, String(value)]))}` : detectWorkbook ? '?detect_tables=true' : '';
     return this.request('POST', `/ingest/xlsx-layout${query}`, { formData: form });
   }
 
-  async profileFile(file: File, useApprovedMaster: boolean, selection?: XlsxTableSelection | null): Promise<ProfileReply> {
+  async profileFile(file: File, useApprovedMaster: boolean, selection?: XlsxTableSelection | null, includeSamples = false): Promise<ProfileReply> {
     const form = this.assistForm(file, useApprovedMaster, selection);
-    form.append('include_samples', 'false');
+    form.append('include_samples', String(includeSamples));
     return this.request('POST', '/ingest/profile', { formData: form });
   }
 
@@ -98,6 +115,21 @@ class ApiClient {
 
   async getTransformation(transformationId: string): Promise<TransformationDetail> {
     return this.request('GET', `/ingest/transformations/${encodeURIComponent(transformationId)}?offset=0&limit=500`);
+  }
+
+  async openWorkspace(id: string): Promise<DatasetDetail> {
+    try {
+      return await this.request('GET', `/datasets/${id}`);
+    } catch (error) {
+      if ((error as { detail?: { code?: string } }).detail?.code !== 'DATASET_NOT_FOUND') throw error;
+    }
+    try {
+      return await this.request('POST', '/datasets', { body: { dataset_id: id, dataset_name: '업로드 작업',
+        description: '직접 업로드한 파일을 검토하고 승인하는 작업 공간' } });
+    } catch (error) {
+      if ((error as { detail?: { code?: string } }).detail?.code !== 'DATASET_EXISTS') throw error;
+      return this.request('GET', `/datasets/${id}`);
+    }
   }
 
   async listDatasets(): Promise<DatasetDetail[]> {
@@ -195,6 +227,12 @@ class ApiClient {
   }
 
   // 저장하지 않는 기준 계획 미리보기. 기간(horizon_months)을 항상 명시한다 — 생략하면 서버가 1개월로 계산한다.
+  async planningInputs(command: Omit<PlanExecutionCommand, 'scenario'>): Promise<{
+    inputs: Record<string, { ready: boolean; row_count: number }>;
+  }> {
+    return this.request('POST', '/planning-inputs/preview', { body: { ...command, scenario: 'BASE' } });
+  }
+
   async planPreview(command: { forecast_execution_id: string; product_ids: string[]; target_month: string; horizon_months: number; as_of_date: string }): Promise<PlanningReply> {
     return this.request('POST', '/plans', { body: { ...command, scenario: 'BASE' } });
   }
@@ -303,8 +341,8 @@ class ApiClient {
     }
   }
 
-  async approvedData(entity: Exclude<Entity, 'scheduled_receipt'>): Promise<Array<Record<string, unknown>>> {
-    const paths: Record<Exclude<Entity, 'scheduled_receipt'>, string> = { product: '/products', material: '/materials', bom: '/boms', inventory: '/inventory', monthly_demand: '/demand/monthly', capacity: '/capacity', routing: '/routings' };
+  async approvedData(entity: Exclude<Entity, 'scheduled_receipt' | 'workbook_reference'>): Promise<Array<Record<string, unknown>>> {
+    const paths: Record<Exclude<Entity, 'scheduled_receipt' | 'workbook_reference'>, string> = { product: '/products', material: '/materials', bom: '/boms', inventory: '/inventory', monthly_demand: '/demand/monthly', capacity: '/capacity', routing: '/routings' };
     const page = await this.request<Page<Record<string, unknown>>>('GET', `${paths[entity]}?limit=100&offset=0`);
     if (entity === 'bom') return page.items.flatMap((row) => (row.lines as Array<Record<string, unknown>>).map((line) => ({ ...row, lines: undefined, ...line })));
     // CAPA·Routing 은 section/payload 구조다. 수량·설비시간·인시를 합치거나 환산하지 않고 원래 값 그대로 편다.

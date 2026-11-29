@@ -62,7 +62,7 @@ export default function HistoryPage({ overview, kind, focus, onReload }: { overv
               {'forecast' in r && <button type="button" className="btn sm" onClick={() => go('forecast', { f: r.forecast.execution_id })}>열기</button>}
               {'forecast' in r && (r.forecast.status === 'OK' || r.forecast.status === 'PARTIAL') && <button type="button" className="btn sm" onClick={() => go('plan', { f: r.forecast.execution_id })}>계획 세우기</button>}
               {'plan' in r && <button type="button" className="btn sm" aria-pressed={openPlan === r.plan.execution_id} onClick={() => { setOpenPlan(r.plan.execution_id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>자세히</button>}
-              {'plan' in r && r.plan.scenario_type === 'BASE' && <button type="button" className="btn sm" onClick={() => go('plan', { f: r.plan.forecast_execution_id, t: r.plan.target_month })}>계획 화면</button>}
+              {'plan' in r && r.plan.scenario_type === 'BASE' && <button type="button" className="btn sm" onClick={() => go('plan', { x: r.plan.execution_id, f: r.plan.forecast_execution_id, t: r.plan.target_month })}>계획 화면</button>}
             </div></td></tr>)}</tbody></table></div>}</div>
     </section>
   </>;

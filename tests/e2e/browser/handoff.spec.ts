@@ -16,6 +16,9 @@ async function savedForecastDouble(page: Page) {
   await page.route(new RegExp('/forecasts/' + ID), route => route.fulfill({ json: forecast }));
   await page.route(/\/plan-executions(?:\?.*)?$/, route => route.fulfill({ json: { items: [], total: 0 } }));
   await page.goto('/#plan');
+  const choice = page.getByLabel('어떤 예측으로 계획을 세울까요');
+  await expect(choice).toHaveValue('');
+  await choice.selectOption(ID);
   await expect(page.getByText(/2026년 12월 말까지의 자료로 만든 예측입니다/)).toBeVisible();
   await expect(page.getByRole('button', { name: '미리보기', exact: true })).toBeEnabled();
 }
@@ -26,13 +29,18 @@ for (const [filename, slot] of [['BOM_v2.xlsx', 'bom'], ['ERP_2027-01.xlsx', 'pr
     page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.startsWith('/batches')) writes.push(r.url()); });
     await page.goto('/#ingest');
     await page.locator('input[type=file]').first().setInputFiles('../modules/file_classifier/samples/inbox/' + filename);
-    const reply = page.waitForResponse(r => new URL(r.url()).pathname === '/classifications/file');
     await page.getByRole('button', { name: /분류하기$/ }).click();
+    const result = page.getByRole('region', { name: '문서 종류 분류 결과' });
+    await expect(result.getByRole('row').filter({ hasText: filename })).toContainText(slot === 'bom' ? 'BOM' : 'ERP');
+    const reply = page.waitForResponse(r => new URL(r.url()).pathname === '/ingest/db-match');
+    await page.getByRole('button', { name: '매핑 진행하기', exact: true }).click();
     expect((await reply).status()).toBe(200);
-    const route = await (await reply).json();
-    expect(route.recommended_entity).toBe(slot);
-    expect(route.table_selection.source_sha256).toHaveLength(64);
-    await expect(page.getByRole('row').filter({ hasText: filename }).first()).toContainText('등록 전');
+    const body = await (await reply).json();
+    expect(body.source_sha256).toHaveLength(64);
+    expect(body.persisted).toBe(false);
+    expect(body.results.some((row: {entity: string}) => row.entity === slot)).toBe(true);
+    if (slot === 'product') expect(body.results.some((row: {entity: string}) => row.entity === 'material')).toBe(true);
+    await expect(page.getByRole('region', { name: 'DB 매칭 결과' })).toBeVisible();
     expect(writes).toEqual([]);
   });
 }

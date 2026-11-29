@@ -195,7 +195,8 @@ def test_solar_failure_preserves_local_candidates_without_retry(setup, failure, 
 
 
 @pytest.mark.parametrize('endpoint', ['ai-mapping-review', 'mapping-suggestions', 'classified-mapping'])
-def test_distinct_review_evidence_is_fused_and_remains_manual(setup, endpoint):
+@pytest.mark.parametrize('dataset', [DATASET, 'UPLOAD-' + 'A' * 32])
+def test_distinct_review_evidence_is_fused_and_remains_manual(setup, endpoint, dataset):
     client, settings = setup
     raw, selection = inventory_workbook('Bucket 19')
     budget, sent = Budget(), []
@@ -217,7 +218,9 @@ def test_distinct_review_evidence_is_fused_and_remains_manual(setup, endpoint):
         return httpx.Response(200, json=body | {'model': payload['model']})
 
     solar_setup(settings, selection, provider, budget)
-    result = upload(client, raw, selection, endpoint=endpoint, external_review='true').json()
+    if dataset != DATASET:
+        settings.ai_upload_workspace_synthetic_hashes = frozenset({selection['source_sha256']})
+    result = upload(client, raw, selection, dataset=dataset, endpoint=endpoint, external_review='true').json()
     assert len(sent) == len(budget.outcomes) == 3
     assert [x['model'] for x in sent] == [fusion.SOLAR_PREVIEW, fusion.MINI_MODEL, fusion.PRO_MODEL]
     if endpoint != 'ai-mapping-review':

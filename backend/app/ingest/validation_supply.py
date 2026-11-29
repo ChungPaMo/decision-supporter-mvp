@@ -65,6 +65,9 @@ class InventoryRecord:
     review_required: bool = False
 
 
+_KOREAN_DATE = re.compile(r'^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일$')
+
+
 def parse_date(cell: Cell) -> tuple[dt.date | None, tuple[str, str] | None]:
     """→ (날짜 | None, (오류코드, 메시지) | None). 존재하지 않는 날짜는 보정하지 않고 오류."""
     s = (cell.value or "").strip()
@@ -72,14 +75,14 @@ def parse_date(cell: Cell) -> tuple[dt.date | None, tuple[str, str] | None]:
         return None, ("DATE_MISSING", "날짜가 비어 있습니다.")
     if cell.kind == "number" and "." in s:
         return None, ("DATE_INVALID", f"소수점이 있는 숫자 '{s}' 는 날짜로 해석할 수 없습니다. 'YYYY-MM-DD' 로 입력하세요.")
-    for rx in _DATE_FORMS:
+    for rx in (*_DATE_FORMS, _KOREAN_DATE):
         m = rx.match(s)
         if m:
             try:
                 return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))), None
             except ValueError:
                 return None, ("DATE_INVALID", f"존재하지 않는 날짜입니다: '{s}'")
-    return None, ("DATE_INVALID", f"날짜 형식이 아닙니다: '{s}' (YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD, YYYYMMDD 허용)")
+    return None, ("DATE_INVALID", f"날짜 형식이 아닙니다: '{s}' (YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD, YYYYMMDD, YYYY년 M월 D일 허용)")
 
 
 def _overlap(a_from, a_to, b_from, b_to) -> bool:

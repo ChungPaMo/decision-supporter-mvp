@@ -633,7 +633,8 @@
               "inventory",
               "capacity",
               "routing",
-              "scheduled_receipt"
+              "scheduled_receipt",
+              "workbook_reference"
             ],
             "title": "Entity",
             "type": "string"
@@ -911,7 +912,8 @@
               "inventory",
               "capacity",
               "routing",
-              "scheduled_receipt"
+              "scheduled_receipt",
+              "workbook_reference"
             ],
             "title": "Entity",
             "type": "string"
@@ -1296,7 +1298,7 @@
           },
           "entity": {
             "default": "monthly_demand",
-            "description": "monthly_demand | product | material | bom | inventory | capacity | routing | scheduled_receipt",
+            "description": "monthly_demand | product | material | bom | inventory | capacity | routing | scheduled_receipt | workbook_reference",
             "title": "Entity",
             "type": "string"
           },
@@ -1419,6 +1421,87 @@
           "created_by"
         ],
         "title": "Body_create_transformation_ingest_transformations_post",
+        "type": "object"
+      },
+      "Body_db_match_ingest_db_match_post": {
+        "properties": {
+          "category": {
+            "default": "",
+            "maxLength": 30,
+            "title": "Category",
+            "type": "string"
+          },
+          "column_overrides": {
+            "default": "{}",
+            "title": "Column Overrides",
+            "type": "string"
+          },
+          "default_unit": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Unit"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "external_review": {
+            "default": false,
+            "title": "External Review",
+            "type": "boolean"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "include_mapping": {
+            "default": true,
+            "title": "Include Mapping",
+            "type": "boolean"
+          },
+          "match_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9-]{1,80}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Id"
+          },
+          "table_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Selection"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_db_match_ingest_db_match_post",
         "type": "object"
       },
       "Body_mapping_suggestions_ingest_mapping_suggestions_post": {
@@ -4885,6 +4968,94 @@
         "title": "InputBatchSnapshot",
         "type": "object"
       },
+      "InputGap": {
+        "properties": {
+          "input": {
+            "title": "Input",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input",
+          "message"
+        ],
+        "title": "InputGap",
+        "type": "object"
+      },
+      "InputReadiness": {
+        "properties": {
+          "approved_demand_rows": {
+            "title": "Approved Demand Rows",
+            "type": "integer"
+          },
+          "approved_planning_rows": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Approved Planning Rows",
+            "type": "object"
+          },
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "example_links": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceLink"
+            },
+            "title": "Example Links",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/InputGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "minimum_history_months": {
+            "title": "Minimum History Months",
+            "type": "integer"
+          },
+          "products_with_minimum_months": {
+            "title": "Products With Minimum Months",
+            "type": "integer"
+          },
+          "reference_storage_available": {
+            "title": "Reference Storage Available",
+            "type": "boolean"
+          },
+          "source_coverage": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceCoverage"
+            },
+            "title": "Source Coverage",
+            "type": "array"
+          },
+          "usable_forecast_executions": {
+            "title": "Usable Forecast Executions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "reference_storage_available",
+          "approved_demand_rows",
+          "products_with_minimum_months",
+          "minimum_history_months",
+          "usable_forecast_executions",
+          "approved_planning_rows",
+          "gaps",
+          "source_coverage",
+          "example_links"
+        ],
+        "title": "InputReadiness",
+        "type": "object"
+      },
       "InventoryFact": {
         "additionalProperties": false,
         "properties": {
@@ -5544,6 +5715,14 @@
                 "type": "null"
               }
             ]
+          },
+          "target_fields": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Registration fields and whether a source is required.",
+            "title": "Target Fields",
+            "type": "object"
           }
         },
         "required": [
@@ -5603,6 +5782,121 @@
           "holds"
         ],
         "title": "MappingSheetReply",
+        "type": "object"
+      },
+      "MatchReply": {
+        "properties": {
+          "persisted": {
+            "const": false,
+            "default": false,
+            "title": "Persisted",
+            "type": "boolean"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/MatchTable"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "tables_detected": {
+            "title": "Tables Detected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_sha256",
+          "tables_detected",
+          "results"
+        ],
+        "title": "MatchReply",
+        "type": "object"
+      },
+      "MatchTable": {
+        "properties": {
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MappingReply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Overrides",
+            "type": "object"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "status": {
+            "enum": [
+              "MATCHED",
+              "REVIEW",
+              "UNSUPPORTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "table_selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XlsxTableSelection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MatchTable",
         "type": "object"
       },
       "MaterialFact": {
@@ -8420,6 +8714,292 @@
         "title": "RecordOut",
         "type": "object"
       },
+      "ReferenceCoverage": {
+        "properties": {
+          "approved_bom_parent_links": {
+            "title": "Approved Bom Parent Links",
+            "type": "integer"
+          },
+          "approved_item_links": {
+            "title": "Approved Item Links",
+            "type": "integer"
+          },
+          "approved_resource_links": {
+            "title": "Approved Resource Links",
+            "type": "integer"
+          },
+          "approved_unit_matches": {
+            "title": "Approved Unit Matches",
+            "type": "integer"
+          },
+          "document_kind": {
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "reference_kind": {
+            "enum": [
+              "BOM_COMPONENT",
+              "PRODUCTION_SCHEDULE",
+              "MATERIAL_PLAN",
+              "MATERIAL_EVENT",
+              "CAPACITY_LOAD",
+              "RESOURCE_REQUIREMENT",
+              "CAPACITY_OPERATION",
+              "PRODUCTION_CONFIRMATION",
+              "PRODUCTION_SUMMARY",
+              "EQUIPMENT_EFFICIENCY",
+              "SALES_ORDER",
+              "PURCHASE_ORDER",
+              "STOCK_BALANCE"
+            ],
+            "title": "Reference Kind",
+            "type": "string"
+          },
+          "required_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Evidence",
+            "type": "array"
+          },
+          "source_batches": {
+            "title": "Source Batches",
+            "type": "integer"
+          },
+          "source_rows": {
+            "title": "Source Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_kind",
+          "reference_kind",
+          "source_rows",
+          "source_batches",
+          "approved_item_links",
+          "approved_unit_matches",
+          "approved_bom_parent_links",
+          "approved_resource_links",
+          "required_evidence"
+        ],
+        "title": "ReferenceCoverage",
+        "type": "object"
+      },
+      "ReferenceLink": {
+        "properties": {
+          "approved_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Item Id"
+          },
+          "approved_parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Parent Id"
+          },
+          "approved_resource_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Resource Id"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "item_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Batch Id"
+          },
+          "parent_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Batch Id"
+          },
+          "reference_kind": {
+            "enum": [
+              "BOM_COMPONENT",
+              "PRODUCTION_SCHEDULE",
+              "MATERIAL_PLAN",
+              "MATERIAL_EVENT",
+              "CAPACITY_LOAD",
+              "RESOURCE_REQUIREMENT",
+              "CAPACITY_OPERATION",
+              "PRODUCTION_CONFIRMATION",
+              "PRODUCTION_SUMMARY",
+              "EQUIPMENT_EFFICIENCY",
+              "SALES_ORDER",
+              "PURCHASE_ORDER",
+              "STOCK_BALANCE"
+            ],
+            "title": "Reference Kind",
+            "type": "string"
+          },
+          "resource_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Batch Id"
+          },
+          "source_row": {
+            "title": "Source Row",
+            "type": "integer"
+          },
+          "source_row_sha256": {
+            "title": "Source Row Sha256",
+            "type": "string"
+          },
+          "source_sheet": {
+            "title": "Source Sheet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "source_sheet",
+          "source_row",
+          "source_row_sha256",
+          "reference_kind",
+          "approved_item_id",
+          "item_batch_id",
+          "approved_parent_id",
+          "parent_batch_id",
+          "approved_resource_id",
+          "resource_batch_id"
+        ],
+        "title": "ReferenceLink",
+        "type": "object"
+      },
+      "ReferencePeriodOut": {
+        "properties": {
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "source_col": {
+            "title": "Source Col",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_label",
+          "source_col",
+          "value"
+        ],
+        "title": "ReferencePeriodOut",
+        "type": "object"
+      },
+      "ReferenceRecordOut": {
+        "properties": {
+          "document_kind": {
+            "enum": [
+              "BOM",
+              "MPS",
+              "MRP",
+              "RCCP",
+              "CRP",
+              "MES",
+              "ERP"
+            ],
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationOut"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ReferencePeriodOut"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "reference_kind": {
+            "enum": [
+              "BOM_COMPONENT",
+              "PRODUCTION_SCHEDULE",
+              "MATERIAL_PLAN",
+              "MATERIAL_EVENT",
+              "CAPACITY_LOAD",
+              "RESOURCE_REQUIREMENT",
+              "CAPACITY_OPERATION",
+              "PRODUCTION_CONFIRMATION",
+              "PRODUCTION_SUMMARY",
+              "EQUIPMENT_EFFICIENCY",
+              "SALES_ORDER",
+              "PURCHASE_ORDER",
+              "STOCK_BALANCE"
+            ],
+            "title": "Reference Kind",
+            "type": "string"
+          },
+          "source_row_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Row Sha256",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "reference_kind",
+          "document_kind",
+          "values",
+          "periods",
+          "location",
+          "source_row_sha256"
+        ],
+        "title": "ReferenceRecordOut",
+        "type": "object"
+      },
       "RegistrationHint": {
         "additionalProperties": false,
         "properties": {
@@ -9295,6 +9875,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/ReceiptRevisionRecordOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ReferenceRecordOut"
                 }
               ]
             },
@@ -10238,6 +10821,117 @@
         "title": "ValueExample",
         "type": "object"
       },
+      "WorkbookReferenceItem": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "document_kind": {
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ReferencePeriodOut"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "reference_kind": {
+            "enum": [
+              "BOM_COMPONENT",
+              "PRODUCTION_SCHEDULE",
+              "MATERIAL_PLAN",
+              "MATERIAL_EVENT",
+              "CAPACITY_LOAD",
+              "RESOURCE_REQUIREMENT",
+              "CAPACITY_OPERATION",
+              "PRODUCTION_CONFIRMATION",
+              "PRODUCTION_SUMMARY",
+              "EQUIPMENT_EFFICIENCY",
+              "SALES_ORDER",
+              "PURCHASE_ORDER",
+              "STOCK_BALANCE"
+            ],
+            "title": "Reference Kind",
+            "type": "string"
+          },
+          "source_row": {
+            "title": "Source Row",
+            "type": "integer"
+          },
+          "source_row_sha256": {
+            "title": "Source Row Sha256",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "source_sheet": {
+            "title": "Source Sheet",
+            "type": "string"
+          },
+          "values_json": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values Json",
+            "type": "object"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "batch_id",
+          "document_kind",
+          "reference_kind",
+          "source_sheet",
+          "source_row",
+          "source_sha256",
+          "source_row_sha256",
+          "values_json",
+          "periods"
+        ],
+        "title": "WorkbookReferenceItem",
+        "type": "object"
+      },
+      "WorkbookReferencePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkbookReferenceItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "WorkbookReferencePage",
+        "type": "object"
+      },
       "XlsxLayoutCell": {
         "additionalProperties": false,
         "properties": {
@@ -10329,6 +11023,23 @@
               }
             ],
             "title": "Table Candidates"
+          },
+          "table_candidates_by_sheet": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "$ref": "#/components/schemas/XlsxTableSelection"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Candidates By Sheet"
           },
           "window": {
             "anyOf": [
@@ -11324,6 +12035,154 @@
           }
         },
         "summary": "열 지정·기본 단위 변경 후 재검증 (원본은 불변)",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/batches/{batch_id}/workbook-records": {
+      "get": {
+        "operationId": "list_workbook_records_batches__batch_id__workbook_records_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkbookReferencePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "List approved external source records in the selected dataset",
         "tags": [
           "batches"
         ]
@@ -13509,6 +14368,131 @@
         ]
       }
     },
+    "/ingest/db-match": {
+      "post": {
+        "operationId": "db_match_ingest_db_match_post",
+        "parameters": [
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_db_match_ingest_db_match_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Detect, match and validate a document without creating or approving a batch",
+        "tags": [
+          "ingest-assistance"
+        ]
+      }
+    },
     "/ingest/mapping-suggestions": {
       "post": {
         "operationId": "mapping_suggestions_ingest_mapping_suggestions_post",
@@ -14438,13 +15422,13 @@
             }
           },
           {
-            "description": "Suggest bounded table ranges in the selected worksheet",
+            "description": "Suggest bounded table ranges in the selected or all visible worksheets",
             "in": "query",
             "name": "detect_tables",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Suggest bounded table ranges in the selected worksheet",
+              "description": "Suggest bounded table ranges in the selected or all visible worksheets",
               "title": "Detect Tables",
               "type": "boolean"
             }
@@ -16065,6 +17049,133 @@
           }
         },
         "summary": "Read-only approved input diagnostics for a consecutive planning horizon",
+        "tags": [
+          "module-integration"
+        ]
+      }
+    },
+    "/planning-inputs/readiness": {
+      "get": {
+        "operationId": "planning_input_readiness_planning_inputs_readiness_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "minimum_history_months",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 120,
+              "minimum": 1,
+              "title": "Minimum History Months",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputReadiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Approved demand and planning inputs with linked external source evidence",
         "tags": [
           "module-integration"
         ]

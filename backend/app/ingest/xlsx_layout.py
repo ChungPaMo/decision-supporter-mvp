@@ -141,7 +141,9 @@ def inspect_xlsx(filename: str, data: bytes, sheet_name: str | None,
         sheets = [XlsxSheetLayout(name=sheet.title, visibility=sheet.sheet_state,
                                   max_row=sheet.max_row, max_col=sheet.max_column) for sheet in workbook.worksheets]
         if sheet_name is None:
-            return XlsxLayoutReply(filename=name, source_sha256=sha, sheets=sheets)
+            tables = {sheet.title: detect_table_candidates(sheet, sha) for sheet in workbook.worksheets
+                      if sheet.sheet_state == 'visible'} if detect_tables else None
+            return XlsxLayoutReply(filename=name, source_sha256=sha, sheets=sheets, table_candidates_by_sheet=tables)
         sheet = visible_sheet(workbook, sheet_name)
         if row_start > sheet.max_row or col_start > sheet.max_column:
             raise FileError('XLSX_RANGE_INVALID', 'Preview starts outside the worksheet.')

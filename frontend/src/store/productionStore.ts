@@ -58,7 +58,7 @@ export const useProductionStore = create<ProductionState>((set) => ({
   setDatasets: (datasets) => set({ datasets }),
   // 데이터셋을 바꾸면 이전 데이터셋의 배치·승인 상태·계획 미리보기·선택을 모두 버린다.
   setDataset: (datasetId) => {
-    try { localStorage.setItem(DATASET_KEY, datasetId); } catch { /* 선택 저장은 선택 사항 */ }
+    try { if (!datasetId.startsWith('UPLOAD-')) localStorage.setItem(DATASET_KEY, datasetId); } catch { /* 선택 저장은 선택 사항 */ }
     set({ datasetId, batches: {}, approvedEntities: {}, synced: false, planningPreview: null, previewPlanId: null, selectedPlanId: null, approvals: [], demoPlanIndex: 0, activeEntity: 'product' });
   },
   planningView: 'DEMO', setPlanningView: (planningView) => set({ planningView }),

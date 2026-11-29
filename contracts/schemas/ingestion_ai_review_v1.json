@@ -823,6 +823,14 @@
                 }
               ],
               "default": null
+            },
+            "target_fields": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "description": "Registration fields and whether a source is required.",
+              "title": "Target Fields",
+              "type": "object"
             }
           },
           "required": [

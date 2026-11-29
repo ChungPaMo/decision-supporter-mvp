@@ -1,3 +1,4 @@
+import { readIngestDraft, writeIngestDraft } from '../app/workspaceDrafts';
 import { useEffect, useRef, useState } from 'react';
 import { apiClient } from '../services/api';
 import { useProductionStore } from '../store/productionStore';
@@ -71,9 +72,15 @@ function Review({ preview }: { preview: TransformReply }) {
   </div>;
 }
 
+interface SalesDraft {
+  files: File[]; ranges: Record<string, XlsxTableSelection>; columns: SalesColumns; headerOptions: string[];
+  confirmed: boolean; useMaster: boolean; preview: TransformReply | null; createdBy: string; sourceNote: string;
+  saved: { detail: TransformationDetail; reused: boolean } | null;
+}
+
 // 합성 판매 원장 → 월별 수요 변환. CHUNGPAMO_SYNTHETIC_SALES v1.0 (SYNTHETIC_ONLY) 정책만 지원한다.
 // preset: 화면이 미리 채워 주는 원장 파일(판매 자료 모으기 결과). 사람이 정책을 확인하고 미리보기를 눌러야 계산한다.
-export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, preset, initialRange }: { canUseMaster: boolean; disabled: boolean; onBatch: (batchId: string) => void; preset?: File[]; initialRange?: XlsxTableSelection }) {
+export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, preset, initialRange, draftKey }: { canUseMaster: boolean; disabled: boolean; onBatch: (batchId: string) => void; preset?: File[]; initialRange?: XlsxTableSelection; draftKey?: string }) {
   const datasetId = useProductionStore((state) => state.datasetId);
   const alive = useRef(true);
   const seq = useRef(0);
@@ -95,6 +102,25 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
   const [detail, setDetail] = useState<TransformationDetail | null>(null);
 
   useEffect(() => { alive.current = true; void loadHistory(); return () => { alive.current = false; }; }, []);
+
+  const [restored, setRestored] = useState(!draftKey);
+  useEffect(() => {
+    if (!draftKey) return;
+    let active = true;
+    void readIngestDraft<SalesDraft>(draftKey).then(draft => {
+      if (!active || !draft) return;
+      setFiles(draft.files); setRanges(draft.ranges); setColumns(draft.columns); setHeaderOptions(draft.headerOptions);
+      setConfirmed(draft.confirmed); setUseMaster(draft.useMaster); setPreview(draft.preview);
+      setCreatedBy(draft.createdBy); setSourceNote(draft.sourceNote); setSaved(draft.saved);
+    }).catch(() => undefined).finally(() => { if (active) setRestored(true); });
+    return () => { active = false; };
+  }, [draftKey]);
+  useEffect(() => {
+    if (!restored || !draftKey) return;
+    const draft: SalesDraft = { files, ranges, columns, headerOptions, confirmed, useMaster, preview, createdBy, sourceNote, saved };
+    const timer = window.setTimeout(() => { void writeIngestDraft(draftKey, draft).catch(() => undefined); }, 200);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, restored, files, ranges, columns, headerOptions, confirmed, useMaster, preview, createdBy, sourceNote, saved]);
 
   // 파일·열·확인·마스터 옵션 중 하나라도 바뀌면 이전 미리보기와 지문을 버린다.
   const invalidate = () => { seq.current += 1; setPreview(null); setSaved(null); setError(''); };
@@ -139,20 +165,29 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
       <span className="badge badge-muted">합성 전용</span></div>
     <Notice tone="warn">표준 월별 수요 파일 등록과 판매 원장 변환 중 한 가지만 승인하세요. 둘 다 승인하면 같은 제품·월 중복으로 거부됩니다.</Notice>
 
-    <fieldset className="stack" disabled={disabled || busy}><legend>1. 원본 파일 (1~8개, 선택한 순서대로 전송)</legend>
+    <fieldset className="stack" disabled={!restored || disabled || busy}><legend>1. 원본 파일 (1~8개, 선택한 순서대로 전송)</legend>
       <label className="field file-field"><span>판매 원장 파일 (CSV/XLSX)</span><input type="file" accept=".csv,.xlsx" multiple
-        onChange={(event) => { setFiles(Array.from(event.target.files ?? []).sort((a, b) => a.name.localeCompare(b.name))); setRanges({}); setHeaderOptions([]); invalidate(); }} /></label>
+        onChange={(event) => {
+          const selected = Array.from(event.target.files ?? []).sort((a, b) => a.name.localeCompare(b.name));
+          setFiles(selected);
+          setRanges({});
+          setHeaderOptions([]);
+          setColumns(DEFAULT_COLUMNS);
+          setConfirmed(false);
+          setSourceNote('');
+          invalidate();
+        }} /></label>
       {!!preset?.length && files === preset && <Notice tone="ok">{initialRange ? '선택한 원본과 표 범위를 가져왔습니다.' : `판매 자료 모으기에서 만든 원장 ${preset.length}개를 넣어 두었습니다.`} 아래에서 정책을 확인하고 변환 미리보기를 누르세요.</Notice>}
       {files.length > 0 && <p className="muted">선택한 파일 {files.length}개: {files.map((file) => file.name).join(', ')}</p>}
       {files.length > 8 && <Notice tone="bad">파일은 최대 8개입니다.</Notice>}
       {files.slice(0, 8).map((file, index) => isXlsx(file) && <details key={`${file.name}-${file.size}-${file.lastModified}`} className="range-slot" open={!!ranges[String(index)]}>
         <summary>{index + 1}번 파일 {file.name} — {ranges[String(index)] ? '범위 적용됨' : '표 범위 선택 (선택 사항)'}</summary>
-        <XlsxRangePicker file={file} value={ranges[String(index)] ?? null} disabled={disabled || busy} label={`${index + 1}번 파일 표 범위 선택`}
+        <XlsxRangePicker file={file} value={ranges[String(index)] ?? null} disabled={!restored || disabled || busy} label={`${index + 1}번 파일 표 범위 선택`}
           onChange={(next) => { const copy = { ...ranges }; if (next) copy[String(index)] = next; else delete copy[String(index)]; setRanges(copy); setHeaderOptions([]); invalidate(); }} />
       </details>)}
     </fieldset>
 
-    <fieldset className="stack" disabled={disabled || busy || !files.length}><legend>2. 원장의 열 지정 (policy.columns)</legend>
+    <fieldset className="stack" disabled={!restored || disabled || busy || !files.length}><legend>2. 원장의 열 지정 (policy.columns)</legend>
       <p className="muted">월별 수요의 열 매핑(period, demand_qty)과 다른 설정입니다. 7개 의미에 원장의 열 이름을 각각 지정합니다.</p>
       <div className="actions start"><button type="button" className="button" onClick={() => void readHeaders()}>첫 파일에서 열 이름 불러오기</button>
         {headerOptions.length > 0 && <span className="muted">열 {headerOptions.length}개: {headerOptions.join(', ')}</span>}</div>
@@ -162,7 +197,7 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
       {!distinct && <Notice tone="bad">7개 항목에 서로 다른 열을 지정해야 합니다.</Notice>}
     </fieldset>
 
-    <fieldset className="stack" disabled={disabled || busy || !files.length}><legend>3. 변환 정책 확인</legend>
+    <fieldset className="stack" disabled={!restored || disabled || busy || !files.length}><legend>3. 변환 정책 확인</legend>
       <ul className="policy-list"><li>날짜 기준: 주문일 (YYYY-MM-DD, YYYY/MM/DD, YYYYMMDD)</li><li>"정상"만 수요에 포함</li><li>"취소"는 제외</li>
         <li>"반품"은 절댓값으로 별도 집계 (수요에서 차감하지 않음)</li><li>단위: 팩·EA → EA (환산 계수 1)</li><li>제품·월 단위로 합산</li><li>거래 키(주문번호·행번호) 중복은 오류</li></ul>
       <label><input type="checkbox" checked={useMaster} disabled={!canUseMaster} onChange={(event) => { setUseMaster(event.target.checked); invalidate(); }} /> 승인된 제품 마스터로 제품 코드를 검증합니다.{!canUseMaster && ' (제품·자재 승인 후 사용할 수 있습니다. 지금은 참조 검증 미완료로 표시됩니다.)'}</label>
@@ -174,7 +209,7 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
 
     {preview && <div className="stack"><h4>4. 변환 결과 검토</h4><Review preview={preview} /></div>}
 
-    {preview && <fieldset className="stack" disabled={disabled || busy}><legend>5. 변환 이력 저장 · 승인 전 배치 생성</legend>
+    {preview && <fieldset className="stack" disabled={!restored || disabled || busy}><legend>5. 변환 이력 저장 · 승인 전 배치 생성</legend>
       <p className="muted">저장하면 원본·정책·결과가 이력으로 남고 승인 전 월별 수요 배치가 만들어집니다. 저장은 승인이 아닙니다. 별도로 다시 등록할 필요가 없습니다.</p>
       <div className="sales-columns"><label className="field"><span>작성자 역할 코드</span><input value={createdBy} onChange={(event) => setCreatedBy(event.target.value)} aria-invalid={!ROLE_CODE.test(createdBy)} /></label>
         <label className="field"><span>출처 설명</span><input value={sourceNote} maxLength={1000} onChange={(event) => setSourceNote(event.target.value)} /></label></div>
@@ -183,14 +218,14 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
     </fieldset>}
     {saved && <Notice tone="ok">변환 이력 저장 완료 ({saved.reused ? '같은 이력 재사용 · 200' : '신규 · 201'}). 배치 {saved.detail.batch_id} · 상태 {saved.detail.batch_status}. {saved.detail.batch_status === 'APPROVED' ? '이 배치는 이미 승인되어 있습니다.' : saved.detail.batch_status === 'REJECTED' ? '이 배치는 반려된 상태입니다.' : '아직 승인되지 않았습니다. 아래 배치에서 검증 결과를 확인하고 승인하세요.'}</Notice>}
 
-    <div className="stack"><div className="panel-heading"><h4>변환 이력</h4><button type="button" className="button" disabled={disabled || busy} onClick={() => void loadHistory()}>변환 이력 새로고침</button></div>
+    <div className="stack"><div className="panel-heading"><h4>변환 이력</h4><button type="button" className="button" disabled={!restored || disabled || busy} onClick={() => void loadHistory()}>변환 이력 새로고침</button></div>
       {historyError && <Notice tone="warn">{historyError}</Notice>}
       {history && history.length === 0 && <p className="muted">이 데이터셋에 저장된 변환 이력이 없습니다.</p>}
-      {history && history.length > 0 && <div className="table-scroll"><table><caption>데이터셋 {datasetId}의 변환 이력</caption>
+      {history && history.length > 0 && <div className="table-scroll"><table><caption>이번 작업의 변환 이력</caption>
         <thead><tr><th>저장 시각</th><th>작성자</th><th>배치 상태</th><th>변환 ID</th><th>동작</th></tr></thead>
         <tbody>{history.map((item) => <tr key={item.transformation_id}><td>{item.created_at}</td><td>{item.created_by}</td><td>{item.batch_status}</td><td className="code">{item.transformation_id.slice(0, 8)}</td>
-          <td><button type="button" disabled={disabled || busy} onClick={() => void openDetail(item.transformation_id)}>상세</button>{' '}
-            <button type="button" disabled={disabled || busy} onClick={() => onBatch(item.batch_id)}>배치 검토</button></td></tr>)}</tbody></table></div>}
+          <td><button type="button" disabled={!restored || disabled || busy} onClick={() => void openDetail(item.transformation_id)}>상세</button>{' '}
+            <button type="button" disabled={!restored || disabled || busy} onClick={() => onBatch(item.batch_id)}>배치 검토</button></td></tr>)}</tbody></table></div>}
       {detail && <div className="stack"><p><strong>변환 {detail.transformation_id.slice(0, 8)}</strong> · 배치 {detail.batch_id} · 현재 배치 상태 {detail.batch_status} · 정책 확인 {detail.preview.policy.user_confirmed ? '됨' : '안 됨'}</p>
         <p className="muted">승인 여부는 배치 상태로 확인합니다. 아래는 저장 당시의 계산 내용입니다.</p><Review preview={detail.preview} /></div>}
     </div>

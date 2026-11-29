@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const {chromium, expect} = createRequire(path.resolve('frontend/package.json'))('@playwright/test');
+const {UPLOAD_E2E_WEB: web, UPLOAD_E2E_API: api, UPLOAD_E2E_SCREENSHOTS: captures} = process.env;
+for (const address of [web, api]) assert.match(address ?? '', /^http:\/\/127\.0\.0\.1:\d+$/);
+const inbox = 'modules/file_classifier/samples/inbox';
+const browser = await chromium.launch({channel:'msedge'});
+const page = await browser.newPage({viewport:{width:1560,height:1000}});
+page.setDefaultTimeout(60000);
+const button = name => page.getByRole('button', {name, exact:typeof name === 'string'});
+const tab = name => page.getByRole('tab',{name,exact:true});
+const events = [], pages = [], matchReplies = new Map(), rechecks = [];
+page.on('pageerror', error => pages.push(error.message));
+page.on('response', async response => {
+  const url = new URL(response.url());
+  if (url.origin !== api) return;
+  events.push([response.request().method(),url.pathname,response.status()]);
+  if (url.pathname.startsWith('/batches') && response.request().method()==='POST' && response.status()>=400
+      && !events.slice(0,-1).some(event=>event[0]==='POST' && event[1]===url.pathname && event[2]===response.status())) {
+    console.log('Batch error',url.pathname,response.status(),await response.json().catch(()=>null));
+  }
+  if (url.pathname === '/ingest/db-match' && response.status() === 200) {
+    const parts = (response.request().postData() ?? '');
+    const id = /name="match_id"\r?\n\r?\n([^\r\n]+)/.exec(parts)?.[1];
+    try {
+      const body = await response.json();
+      // Every initial response carries the whole workbook's table list; manual revalidation is tracked separately.
+      if (id && !/name="entity"/.test(parts)) matchReplies.set(body.source_sha256, body);
+      else if (!matchReplies.has(body.source_sha256)) matchReplies.set(body.source_sha256, body);
+      else rechecks.push(...body.results.map(result => [result.preview?.file?.name, result.entity, result.status, result.reason]));
+    } catch { /* The browser can abandon the response body when reloading. */ }
+  }
+});
+const posted = route => events.filter(event=>event[0]==='POST' && event[1]===route);
+async function shot(name, locator) {
+  if (!captures) return;
+  if (locator && /^0[45]-/.test(name)) await locator.evaluate(element => element.scrollIntoView({block:'start'}));
+  else await page.evaluate(()=>window.scrollTo(0,0));
+  await fs.mkdir(captures,{recursive:true});
+  await page.screenshot({path:path.join(captures,name+'.png'),animations:'disabled'});
+}
+try {
+  await page.goto(web+'/#ingest');
+  const scope = await page.evaluate(()=>sessionStorage.getItem('chungpamo.upload-workspace.v1'));
+  assert.match(scope,/^UPLOAD-[A-F0-9]{32}$/);
+  const read = async (route, id=scope) => {
+    const response = await page.request.get(api+route+(route.includes('?')?'&':'?')+'dataset_id='+id);
+    assert.ok(response.ok(), route+' '+response.status());
+    return response.json();
+  };
+  await expect.poll(async () => (await page.request.get(api+'/batches?dataset_id='+scope)).status()).toBe(200);
+  assert.equal((await read('/batches')).total,0);
+  const files = (await fs.readdir(inbox)).filter(name=>name.endsWith('.xlsx')).map(name=>path.resolve(inbox,name));
+  assert.equal(files.length,200);
+  await page.locator('input[type=file]').first().setInputFiles(files);
+  await button('200개 분류하기').click();
+  const docs = page.getByRole('region',{name:'문서 종류 분류 결과'});
+  await expect(docs.locator('tbody tr')).toHaveCount(200);
+  await expect(button('매핑 진행하기')).toBeEnabled();
+  await expect(docs.getByRole('img')).toHaveAttribute('aria-label',
+    ['BOM','MPS','MRP','RCCP','CRP','MES','ERP','미분류'].map(kind=>kind+' 25개').join(', '));
+  assert.equal(posted('/classifications/documents').length,8);
+  assert.equal(posted('/ingest/db-match').length,0);
+  await expect(button(/^(표 탐지|AI 매핑 실행|변환·검증 미리보기)$/)).toHaveCount(0);
+  await shot('01-document-classification',docs);
+
+  await button('매핑 진행하기').click();
+  await expect(tab('DB 매칭')).toHaveAttribute('aria-selected','true');
+  const progress = page.getByRole('region',{name:'DB 매칭 진행 상황'});
+  await expect(progress.getByRole('progressbar')).toBeVisible();
+  await shot('02-matching-progress',progress);
+  await tab('문서 분류').click();
+  await expect(docs.locator('tbody tr')).toHaveCount(200);
+  await tab('DB 매칭').click();
+  await expect.poll(()=>posted('/ingest/db-match').length,{timeout:120000}).toBeGreaterThan(4);
+  await page.waitForTimeout(650);
+  await page.reload();
+  await expect(tab('DB 매칭')).toHaveAttribute('aria-selected','true');
+  const results = page.getByRole('region',{name:'DB 매칭 결과'});
+  await expect(results).toBeVisible({timeout:900000});
+  await expect(results.getByText(/200개 파일 · 탐지/)).toBeVisible();
+  await expect(progress).toHaveCount(0);
+  assert.equal(posted('/ingest/xlsx-layout').length,0);
+  assert.equal(posted('/ingest/mapping-suggestions').length,0);
+  assert.equal(posted('/ingest/preview').length,0);
+  assert.equal((await read('/batches')).total,0);
+  const cards = results.locator('.mapping-counts');
+  const summary = (await cards.innerText()).replace(/\s+/g,' ');
+  const visibleStatuses = results.locator('.mapping-file-entry .st');
+  assert.ok((await visibleStatuses.allTextContents()).every(text=>text.trim()==='사용자 확인 필요'));
+  await shot('03-default-review-results',results);
+  assert.match(summary, /매칭 완료\s*428\s*건/);
+  assert.match(summary, /사용자 확인 필요\s*124\s*건/);
+  assert.match(summary, /등록 미지원\s*38\s*건/);
+  console.log('Initial UI results:', summary);
+  const statusTotals = {};
+  const matchedSamples = [];
+  for (const match of matchReplies.values()) for (const item of match.results) {
+    statusTotals[item.status] = (statusTotals[item.status] ?? 0)+1;
+    if (item.status==='MATCHED') matchedSamples.push([item.preview?.file?.name,item.entity,item.preview?.file?.meta?.conversion?.identical_duplicates ?? 0]);
+  }
+  console.log('Workbook replies:',matchReplies.size, 'Statuses:',statusTotals, 'Matched sample:',matchedSamples.slice(0,5));
+  assert.ok(statusTotals.MATCHED > 0 && statusTotals.REVIEW > 0 && statusTotals.UNSUPPORTED > 0);
+
+  const filter = results.getByLabel('사용자 확인 필요만',{exact:true});
+  const reviewed = results.locator('details.mapping-file').first();
+  await reviewed.locator('summary').click();
+  await reviewed.getByRole('button').first().click();
+  await shot('04-manual-review',results.locator('.mapping-editor'));
+  await page.waitForTimeout(650);
+  const requests = posted('/ingest/db-match').length;
+  await tab('문서 분류').click();
+  await tab('DB 매칭').click();
+  await page.reload();
+  await expect(results).toBeVisible();
+  assert.equal(posted('/ingest/db-match').length,requests);
+
+  await filter.uncheck();
+  await expect(results.getByText('등록 미지원',{exact:true}).first()).toBeVisible();
+  await shot('05-all-results',results);
+  await expect(button(/매칭 완료 자료 등록·승인/)).toBeEnabled();
+  page.once('dialog', dialog=>dialog.dismiss());
+  await button(/매칭 완료 자료 등록·승인/).click();
+  assert.equal((await read('/batches')).total,0);
+  page.once('dialog', dialog=>dialog.accept());
+  await button(/매칭 완료 자료 등록·승인/).click();
+  await expect(page.getByText(/등록·승인 \d+건 완료/)).toBeVisible({timeout:360000});
+  const batchPage = await read('/batches?limit=200');
+  const batches = batchPage.items;
+  for (let offset=200; offset<batchPage.total; offset+=200) {
+    batches.push(...(await read('/batches?limit=200&offset='+offset)).items);
+  }
+  const approved = batches.filter(batch=>batch.status==='APPROVED');
+  assert.ok(approved.length > 0 && approved.some(batch=>batch.entity==='product'));
+  const reference = approved.find(batch => batch.entity==='workbook_reference');
+  assert.ok(reference);
+  const sourceRows = await read('/batches/'+reference.batch_id+'/workbook-records');
+  assert.equal(sourceRows.total,reference.approved_record_count);
+  assert.ok(sourceRows.items.length > 0);
+  assert.ok(approved.length >= 200);
+  assert.equal((await page.request.get(api+'/batches/'+reference.batch_id+'/workbook-records?dataset_id='+scope)).status(),200);
+  assert.ok(sourceRows.items.every(row => row.source_sha256===reference.file.sha256 && row.source_row>0));
+  const products = await read('/products');
+  assert.ok(products.total > 0);
+  assert.equal((await read('/demand/monthly')).total,0);
+  const readiness = await read('/planning-inputs/readiness');
+  assert.equal(readiness.reference_storage_available,true);
+  assert.equal(readiness.approved_demand_rows,0);
+  assert.equal(readiness.usable_forecast_executions,0);
+  assert.ok(readiness.gaps.some(gap=>gap.input==='monthly_demand'));
+  assert.ok(readiness.gaps.some(gap=>gap.input==='capacity'));
+  assert.ok(readiness.source_coverage.some(group=>group.reference_kind==='CAPACITY_OPERATION' && group.source_rows>539));
+  assert.ok(readiness.example_links.length > 0);
+  const coverage = readiness.source_coverage.reduce((s,g)=>({
+    sourceRows:s.sourceRows+g.source_rows, itemLinks:s.itemLinks+g.approved_item_links,
+    unitMatches:s.unitMatches+g.approved_unit_matches, bomParents:s.bomParents+g.approved_bom_parent_links,
+    resourceLinks:s.resourceLinks+g.approved_resource_links,
+  }),{sourceRows:0,itemLinks:0,unitMatches:0,bomParents:0,resourceLinks:0});
+  console.log('Input readiness coverage:', coverage, 'approved:', readiness.approved_planning_rows,
+    'gaps:',readiness.gaps.map(g=>g.input));
+  const partialBatch = approved.find(batch=>batch.entity==='workbook_reference' && batch.file.name==='수정본 (14).xlsx');
+  assert.ok(partialBatch);
+  const partialDetail = await read('/batches/'+partialBatch.batch_id);
+  const partial = partialDetail.validation.file.meta.reference_partial;
+  assert.ok(partial.excluded_rows.length>0);
+  const saved = await read('/batches/'+partialBatch.batch_id+'/workbook-records');
+  assert.equal(saved.total,partial.accepted_rows);
+  assert.ok(saved.items.every(row=>!partial.excluded_rows.includes(row.source_row)
+    && row.values_json.date<=row.values_json.end_date));
+  console.log('Verified CRP subset:',partial.accepted_rows,partial.excluded_rows.length);
+  console.log('Rechecks:',rechecks);
+  console.log('Approved batch sample:', approved.slice(0,8).map(batch=>[batch.file.name,batch.entity,batch.approved_record_count]),
+    'Totals:', {batches:batches.length,products:products.total, referenceBatches:approved.filter(b=>b.entity==='workbook_reference').length});
+  await shot('06-registered-approved');
+  await tab('문서 분류').click();
+  const [other] = await Promise.all([page.context().waitForEvent('page'),page.getByRole('link',{name:'새 작업에서 시작'}).click()]);
+  await expect(other.locator('input[type=file]').first()).toBeAttached();
+  const otherScope = await other.evaluate(()=>sessionStorage.getItem('chungpamo.upload-workspace.v1'));
+  assert.notEqual(otherScope,scope);
+  await expect.poll(async () => (await other.request.get(api+'/batches?dataset_id='+otherScope)).status()).toBe(200);
+  assert.equal((await read('/batches',otherScope)).total,0);
+  const emptyReadiness = await read('/planning-inputs/readiness',otherScope);
+  assert.deepEqual(emptyReadiness.source_coverage,[]);
+  assert.deepEqual(emptyReadiness.example_links,[]);
+  assert.equal((await page.request.get(api+'/batches/'+approved[0].batch_id+'?dataset_id='+otherScope)).status(),404);
+  assert.equal((await page.request.get(api+'/batches/'+reference.batch_id+'/workbook-records?dataset_id='+otherScope)).status(),404);
+  await other.close();
+
+  page.once('dialog', dialog=>dialog.accept());
+  await button('결과 비우기').click();
+  await expect(docs).toHaveCount(0);
+  assert.equal((await read('/batches/'+approved[0].batch_id)).status,'APPROVED');
+  await page.goto(web+'/#forecast');
+  await expect(page.getByText(/승인된 월별 수요 0행입니다/)).toBeVisible();
+  await expect(button('예측 실행')).toBeDisabled();
+  await shot('07-forecast-input-missing');
+  await page.goto(web+'/#plan');
+  await expect(page.getByText('먼저 수요 예측을 실행해야 합니다.',{exact:true})).toBeVisible();
+  await shot('08-plan-input-missing');
+  assert.deepEqual(pages,[]);
+} finally {
+  console.log('Match HTTP:',posted('/ingest/db-match').map(event=>event[2]).reduce((counts,status)=>
+    ({...counts,[status]:(counts[status]??0)+1}),{}));
+  await browser.close();
+}

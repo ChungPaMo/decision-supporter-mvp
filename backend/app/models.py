@@ -77,9 +77,13 @@ class ImportBatch(Base):
         CheckConstraint("status <> 'READY_FOR_APPROVAL' OR blocking_error_count = 0", name="ck_batch_ready_no_errors"),
         CheckConstraint("status <> 'HAS_ERRORS' OR blocking_error_count > 0", name="ck_batch_errors_counted"),
         CheckConstraint("status <> 'REJECTED' OR (rejected_by IS NOT NULL AND rejected_at IS NOT NULL AND reject_reason IS NOT NULL)", name="ck_batch_rejected_meta"),
-        CheckConstraint("entity IN ('monthly_demand', 'product', 'material', 'bom', 'inventory')", name="ck_batch_entity"),
+        CheckConstraint("entity IN ('monthly_demand', 'product', 'material', 'bom', 'inventory', 'capacity', "
+                        "'routing', 'scheduled_receipt', 'workbook_reference')", name="ck_batch_entity"),
         # 같은 entity 에 같은 원본이 살아있는(반려되지 않은) 배치로 있으면 재업로드를 막는다. 반려 후 재업로드는 허용.
-        Index("uq_batch_live_entity_sha", "entity", "source_sha256", unique=True, postgresql_where=text("status <> 'REJECTED'")),
+        Index("uq_batch_live_entity_sha", "entity", "source_sha256", unique=True,
+              postgresql_where=text("status <> 'REJECTED' AND entity <> 'workbook_reference'")),
+        Index("uq_workbook_reference_scope", "source_sha256", text("(validation_result->'table_selection')"),
+              unique=True, postgresql_where=text("status <> 'REJECTED' AND entity = 'workbook_reference'")),
     )
 
 
@@ -97,6 +101,23 @@ class BatchSourceFile(Base):
 def _batch_fk() -> Mapped[uuid.UUID]:
     """승인된 배치에서 온 행의 출처 FK."""
     return mapped_column(UUID(as_uuid=True), ForeignKey("import_batch.batch_id"))
+
+
+class WorkbookReferenceRecord(Base):
+    """External source facts. Forecast and planning never read this table."""
+    __tablename__ = 'workbook_reference_record'
+
+    dataset_id: Mapped[str] = mapped_column(String(40))
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('import_batch.batch_id'), primary_key=True)
+    document_kind: Mapped[str] = mapped_column(String)
+    reference_kind: Mapped[str] = mapped_column(String)
+    source_sheet: Mapped[str] = mapped_column(String(31), primary_key=True)
+    source_row: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_row_sha256: Mapped[str] = mapped_column(String(64))
+    values_json: Mapped[dict] = mapped_column(JSONB)
+    periods: Mapped[list] = mapped_column(JSONB)
+
+    __table_args__ = (Index('ix_workbook_reference_kind', 'reference_kind', 'batch_id'),)
 
 
 class Unit(Base):

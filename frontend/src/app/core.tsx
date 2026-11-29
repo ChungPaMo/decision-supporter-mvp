@@ -90,7 +90,7 @@ export function failure(error: unknown): string {
 }
 export const failureCode = (error: unknown) => (error as { detail?: { code?: string } })?.detail?.code ?? '';
 
-export const ENTITY_NAME: Record<Entity, string> = { product: '제품', material: '자재', bom: 'BOM', inventory: '재고', capacity: 'CAPA', routing: 'Routing', monthly_demand: '월별 수요', scheduled_receipt: '예정 입고' };
+export const ENTITY_NAME: Record<Entity, string> = { product: '제품', material: '자재', bom: 'BOM', inventory: '재고', capacity: 'CAPA', routing: 'Routing', monthly_demand: '월별 수요', scheduled_receipt: '예정 입고', workbook_reference: '원천 업무 자료' };
 // 예측·계획에 꼭 필요한 일곱 가지. 예정 입고는 있으면 쓰는 선택 자료라 여기에 넣지 않는다.
 export const ENTITY_ORDER: Array<Exclude<Entity, 'scheduled_receipt'>> = ['product', 'material', 'bom', 'inventory', 'capacity', 'routing', 'monthly_demand'];
 export const SECTION_NAME: Record<string, string> = { resources: '자원', quantity_limits: '수량 한도', hours_budgets: '시간 예산', routing_steps: '공정 순서' };
