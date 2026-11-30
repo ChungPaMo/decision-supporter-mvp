@@ -1,6 +1,52 @@
 # 충파모 E2E · 자료 등록부터 What-if까지
 
-## 원본과 보완 자료의 조작 순서
+## main 최종 실행 · 2026-11-30
+
+실제 Edge·FastAPI·Vite·격리 PostgreSQL 16.6에서 `f874ddeb` 원본 XLSX 200개를 먼저 검증했다. 전체 변환·검증 완료 377건, 사용자 확인 119건, 등록 제외 94건이다. 부분 처리 CRP 8건의 정상 행을 포함해 원천 385배치를 명시 승인했다. PostgreSQL에서 원본 좌표와 값 7,444행이 동결 정답과 일치했다. [지표와 보류 근거](WORKBOOK_MAIN_RELEASE_20261130.md)
+
+1. **자료 넣기 → 문서 분류**에 원본 200개를 올리고 **200개 분류하기**를 누른다. BOM·MPS·MRP·RCCP·CRP·MES·ERP·미분류가 각각 25개 표시된다.
+
+   ![원본 200개 문서 분류](assets/main-workbook-e2e-20261130/01-document-classification.png)
+
+2. **매핑 진행하기**를 누른다. **DB 매칭** 탭은 파일별 표 탐지·매핑·변환·검증 진행 상태를 표시한다. 새로고침 이후 동일 작업이 이어지는지 확인한다.
+
+   ![매칭 작업 진행률](assets/main-workbook-e2e-20261130/02-matching-progress.png)
+   ![원본 판정과 확인 대상](assets/main-workbook-e2e-20261130/03-default-review-results.png)
+
+3. **사용자 확인 필요**에서 BOM을 열고 구성품 열을 수동 지정해 다시 검증한다. 원본과 연결한 열, 남은 승인 근거를 확인한다.
+
+   ![BOM 수동 매핑과 검증](assets/main-workbook-e2e-20261130/04-manual-review.png)
+
+4. **매칭 완료 자료 등록·승인**을 누르고 명시적으로 확인한다. 원천 배치 385건이 저장된다. 저장된 BOM 2표는 **적용 범위 미리보기 → 확인 후 초안 재검증**으로 한 번에 다시 검증한다. 정식 승인 근거가 부족한 두 초안은 보류된다. 원본 전용 작업의 승인 월수요는 0행으로, 이때 예측·계획은 실행할 수 없다.
+
+   ![원천 배치 등록과 승인](assets/main-workbook-e2e-20261130/06-registered-approved.png)
+   ![저장 BOM 범위 일괄 재검증과 보류 상세](assets/main-workbook-e2e-20261130/17-stored-source-bulk-preview.png)
+   ![원본 전용 승인 월수요 부족](assets/main-workbook-e2e-20261130/07-forecast-input-missing.png)
+
+5. 같은 작업의 **문서 분류**에서 [기존 보완 자료](../contracts/examples/ingestion_e2e_source_manifest.json) 중 제품·자재, BOM·재고·능력·라우팅 CSV 8개를 순서대로 업로드한다. **등록·승인 내역과 추가 자료**에서 각 파일을 등록해 승인한다. 원본 성능의 590건과 별도로 집계한다.
+
+   ![같은 작업에서 별도 보완 기준정보 8개 승인](assets/main-workbook-e2e-20261130/09-support-approved.png)
+
+6. **판매 원장으로 월별 수요 만들기**에서 기존 `판매현황_2022.csv`부터 `판매현황_2026.csv`까지 업로드한다. **정책 확인 → 변환 미리보기 → 변환 이력 저장 · 배치 생성 → 배치 검토 → 승인**으로 원장 86,214행에서 월수요 498행을 생성한다. `05_monthly_demand.csv`는 498행의 비교 정답으로 사용했다.
+
+   ![판매 원장 변환 미리보기](assets/main-workbook-e2e-20261130/10-sales-transform.png)
+   ![변환한 월수요 498행 승인](assets/main-workbook-e2e-20261130/11-demand-approved.png)
+
+7. **수요 예측**에서 기준일 `2026-12-31`과 3개월을 선택하고 실행한다. 결과 27행을 확인하고 **이 예측으로 계획 세우기 → 미리보기 → 계획 계산하기** 순서로 실제 BASE 3안을 확인해 저장한다.
+
+   ![실제 수요예측 결과 27행](assets/main-workbook-e2e-20261130/12-forecast.png)
+   ![실제 계획 엔진 BASE 3안](assets/main-workbook-e2e-20261130/13-plan-comparison.png)
+
+8. 수요를 **×1.20**으로 조정해 **이 조건으로 다시 계산 → 바꾼 결과 저장 → 기록에서 보기**를 실행한다. 기준 계획과 What-if 사이의 부모 관계를 확인한다. BASE는 기준형 확인 필요와 두 안 실행 불가, 수요 증가 What-if는 세 안 모두 실행 불가였다. 엔진은 해당 판정과 부족량을 표시하고 실행 이력에 보존했다. **결과 비우기** 후에도 승인 배치는 조회된다.
+
+   ![What-if 결과](assets/main-workbook-e2e-20261130/14-what-if.png)
+   ![저장 계획 이력과 승인 입력](assets/main-workbook-e2e-20261130/15-plan-history.png)
+   ![명시적 작업 화면 초기화](assets/main-workbook-e2e-20261130/16-explicit-reset.png)
+
+[재현 실행](../RUN_GUIDE.md#원본-200개-브라우저-검증) · [실행 집계](WORKBOOK_MAIN_RELEASE_RESULTS_20261130.json)
+
+
+## 이전 보조 PC의 원본·보완 자료 실행
 
 1. **자료 넣기 → 문서 분류**에서 원본 XLSX 200개를 업로드한 뒤 분류한다. **매핑 진행하기**를 누르면 **DB 매칭** 탭에서 표 탐지·열 추천·변환·검증이 실행된다. 진행 중 다른 탭으로 이동하거나 새로고침하면 결과가 이어진다.
 2. **사용자 확인 필요**에서 시트·표 범위, 원본 열, 추천 필드와 보류 사유를 확인한다. BOM 구성품 코드를 수동 지정하면 서버가 다시 검증한다. 승인 개정과 효력일이 없는 범위는 확인 대상으로 유지한다.
