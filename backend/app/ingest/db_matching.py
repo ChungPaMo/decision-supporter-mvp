@@ -1,6 +1,7 @@
 """Classify, match, convert and validate a workbook without writing a batch."""
 from collections import Counter, OrderedDict
 from concurrent.futures import Future
+import re
 from threading import Lock
 from typing import Literal
 
@@ -9,7 +10,7 @@ from pydantic import BaseModel
 from app.errors import ApiError
 from app.ingest import workbook_reference
 from app.ingest.business_tables import business_table, purchase_order_report, unsupported_business
-from app.ingest.mapping import ABSOLUTE_COLUMN, ENTITY_FIELDS, VALIDATED_ROWS
+from app.ingest.mapping import ABSOLUTE_COLUMN, ENTITY_FIELDS
 from app.ingest.parsing import FileError, col_letter, parse_file
 from app.ingest.pipeline import PreviewOut, approved_subset, run_preview
 from app.ingest.profiling import ScopedMaster
@@ -80,6 +81,52 @@ def bounded_preview(preview):
     return preview
 
 
+ARCHIVE_NAMES = {'backup', '이전', '수정전'}
+NUMBERED_COPY = re.compile(r'(.+) \((?:[2-9]|[1-9][0-9]+)\)')
+LOCAL_SUM = re.compile(r'=SUM\([A-Z]+[0-9]+:[A-Z]+[0-9]+\)', re.I)
+
+
+def same_sheet_content(source, copy):
+    if (source.max_row, source.max_column) != (copy.max_row, copy.max_column):
+        return False
+    if source.merged_cells != copy.merged_cells:
+        return False
+    if ({row for row, dim in source.row_dimensions.items() if dim.hidden} !=
+            {row for row, dim in copy.row_dimensions.items() if dim.hidden}):
+        return False
+    if ({(col, dim.min, dim.max) for col, dim in source.column_dimensions.items() if dim.hidden} !=
+            {(col, dim.min, dim.max) for col, dim in copy.column_dimensions.items() if dim.hidden}):
+        return False
+    for original_row, copied_row in zip(source.iter_rows(), copy.iter_rows(), strict=True):
+        for original, copied in zip(original_row, copied_row, strict=True):
+            if (original.value, original.data_type) != (copied.value, copied.data_type):
+                return False
+            if original.value is None:
+                continue
+            if original.number_format != copied.number_format:
+                return False
+            if original.data_type == 'f' and (not isinstance(original.value, str) or not LOCAL_SUM.fullmatch(original.value)):
+                return False
+    return True
+
+
+def proven_archive_sheets(workbook):
+    primary, archives = [], {}
+    for sheet in workbook.worksheets:
+        if sheet.sheet_state != 'visible':
+            continue
+        named_archive = sheet.title.strip().casefold() in ARCHIVE_NAMES
+        numbered = NUMBERED_COPY.fullmatch(sheet.title)
+        if named_archive or numbered:
+            for original in primary:
+                if (named_archive or original.title == numbered[1]) and same_sheet_content(original, sheet):
+                    archives[sheet.title] = original.title
+                    break
+        if sheet.title not in archives and not named_archive:
+            primary.append(sheet)
+    return archives
+
+
 def recover_columns(mapping, preview, overrides, existing):
     holds = [hold for sheet in preview.sheets for hold in sheet.holds]
     if not holds or any(hold.code not in RECOVERABLE_HOLDS for hold in holds):
@@ -142,9 +189,11 @@ def process_core(name, data, parsed, entity, master, dataset_id, settings, provi
         except FileError:
             pass
         else:
-            partial.append(MatchTable(status='MATCHED', entity=entity, table_selection=area, mapping=mapping,
-                preview=bounded_preview(valid), overrides={**overrides, VALIDATED_ROWS: spec},
-                reason='유효한 원본 행만 등록합니다. 같은 품목코드의 값이 충돌한 행은 사용자 확인으로 남습니다.'))
+            # A subset can be locally valid while another workbook carries conflicting values for those items.
+            # Present the source coordinates for review. The explicit row-selection path still runs all validators.
+            partial.append(MatchTable(status='REVIEW', entity=entity, table_selection=area, mapping=mapping,
+                preview=bounded_preview(valid.model_copy(update={'status': 'MAPPING_HOLD'})), overrides=overrides,
+                reason='표의 중복 품목에 값 충돌이 있습니다. 후보 행의 유효 버전을 확인한 뒤 범위를 직접 지정하세요.'))
     return [*partial, MatchTable(entity=entity, table_selection=area, mapping=mapping, preview=bounded_preview(preview),
                       overrides=overrides, status='MATCHED' if preview.status == 'READY_FOR_APPROVAL' else 'REVIEW',
                       reason=first_hold or first_error)]
@@ -154,12 +203,14 @@ def match_document(name, data, category, service, dataset_id, settings, provider
                    selection=None, entity=None, overrides=None, default_unit=None, include_mapping=True):
     whole = None
     areas = []
+    archives = {}
     if name.lower().endswith(('.xlsx', '.xlsm')):
         _, sha = xlsx_identity(name, data)
         if selection:
             areas = [selection]
         else:
             with workbook_layout(data) as book:
+                archives = proven_archive_sheets(book)
                 for sheet in book.worksheets:
                     if sheet.sheet_state == 'visible':
                         areas.extend(detect_table_candidates(sheet, sha))
@@ -175,8 +226,9 @@ def match_document(name, data, category, service, dataset_id, settings, provider
             with service._tx() as tx:
                 master = ScopedMaster(dataset_id, service.approved_master(tx))
         try:
+            external_for_table = external and (not scope or scope.sheet not in archives)
             return process_core(name, data, parsed, target, master, dataset_id, settings, provider, match_mapping,
-                                external, overrides, default_unit, include_mapping, allow_partial=entity is None)
+                                external_for_table, overrides, default_unit, include_mapping, allow_partial=entity is None)
         except FileError as exc:
             return [MatchTable(status='REVIEW', entity=target, table_selection=scope, reason=exc.message)]
 
@@ -287,4 +339,8 @@ def match_document(name, data, category, service, dataset_id, settings, provider
                                       reason=exc.message if isinstance(exc, FileError) else '표 머리글과 범위를 확인하세요.'))
     if not matches:
         matches.append(MatchTable(status='REVIEW', reason='자동으로 읽을 수 있는 표를 찾지 못했습니다. 원본 범위를 확인하세요.'))
+    for i, match in enumerate(matches):
+        if match.table_selection and (original := archives.get(match.table_selection.sheet)):
+            matches[i] = MatchTable(status='UNSUPPORTED', entity=match.entity, section=match.section,
+                table_selection=match.table_selection, reason=f'내용과 구조가 {original} 시트와 같은 사본은 자동 등록에서 제외합니다.')
     return MatchReply(source_sha256=sha, tables_detected=len(areas), results=matches)

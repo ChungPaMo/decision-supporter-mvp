@@ -1,12 +1,13 @@
 from io import BytesIO
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 from pytest import raises
 
-from app.ingest.db_matching import MatchRequests
+from app.ingest.db_matching import MatchRequests, proven_archive_sheets
 from app.ingest.pipeline import run_preview
-from app.ingest.xlsx_layout import inspect_xlsx
+from app.ingest.xlsx_layout import inspect_xlsx, workbook_layout
 from app.main import app
 
 
@@ -187,3 +188,43 @@ def test_original_inventory_allocation_requires_confirmed_role_and_preserves_oth
     confirmed = reasons({'allocated_qty': 'Reserved stock'})
     assert 'STOCK_ALLOCATION_UNKNOWN' not in confirmed
     assert 'STOCK_SCOPE_UNKNOWN' in confirmed
+
+
+def test_original_workbook_keeps_archive_coordinates_but_does_not_offer_duplicate_registration():
+    name = 'report (91).xlsx'
+    raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox' / name).read_bytes()
+    with TestClient(app) as client:
+        response = client.post('/ingest/db-match', files={'file': (name, raw)}, data={'category': 'BOM'})
+    assert response.status_code == 200
+    rows = response.json()['results']
+    originals = [row for row in rows if row['table_selection']['sheet'] != '수정전']
+    archives = [row for row in rows if row['table_selection']['sheet'] == '수정전']
+    assert archives and {row['status'] for row in archives} == {'UNSUPPORTED'}
+    assert all(row['preview'] is None and not row['overrides'] for row in archives)
+    assert any(row['entity'] == 'workbook_reference' and row['status'] == 'MATCHED' for row in originals)
+
+
+def test_archive_requires_identical_content_and_table_structure():
+    raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox/report (91).xlsx').read_bytes()
+    with workbook_layout(raw) as book:
+        archive = book['수정전']
+        primary = book[proven_archive_sheets(book)['수정전']]
+        original = next(c for row in archive.iter_rows() for c in row if c.data_type == 'n' and c.value is not None)
+        before = original.number_format
+        original.number_format = '0.000000'
+        assert '수정전' not in proven_archive_sheets(book)
+        original.number_format = before
+        original.value = primary.cell(original.row, original.column).value + 1
+        assert '수정전' not in proven_archive_sheets(book)
+
+
+def test_original_master_partial_candidates_require_explicit_review_before_registration():
+    name = 'Book1 (16).xlsx'
+    raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox' / name).read_bytes()
+    with TestClient(app) as client:
+        response = client.post('/ingest/db-match', files={'file': (name, raw)}, data={'category': 'ERP'})
+    assert response.status_code == 200
+    candidates = [row for row in response.json()['results'] if row['entity'] == 'product']
+    assert len(candidates) == 2
+    assert all(row['status'] == 'REVIEW' and '@validated_rows' not in row['overrides'] for row in candidates)
+    assert {row['preview']['status'] for row in candidates} == {'MAPPING_HOLD', 'HAS_ERRORS'}
