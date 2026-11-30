@@ -25,6 +25,7 @@ from app.batches.schemas import (
 )
 from app.batches.service import BatchService
 from app.batches.late_binding_contract import BindingApply, BindingPreview, BindingRequest, BulkRecheck
+from app.batches.bom_simulation import BomSimulationReply, BomSimulationRequest, run_bom_simulation
 from app.config import get_settings
 from app.contracts import BatchStatus
 from app.errors import ERROR_RESPONSES, ApiError, ErrorCode
@@ -107,6 +108,12 @@ def apply_binding(svc: Service, body: BindingApply) -> BindingPreview:
     from app.batches.late_binding import late_binding
 
     return late_binding(svc, body)
+
+
+@router.post('/batches/bom-simulation', response_model=BomSimulationReply,
+             summary='Calculate a read-only BOM scenario with a stored forecast and exact workbook sources')
+def simulate_bom(svc: Service, body: BomSimulationRequest) -> BomSimulationReply:
+    return run_bom_simulation(svc, body)
 
 
 @router.post('/batches/bulk-recheck', response_model=list[BatchDetail],

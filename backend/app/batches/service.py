@@ -92,7 +92,7 @@ class BatchService:
             raise ApiError(500, ErrorCode.PERSISTENCE_ERROR, "저장 중 오류가 발생해 모든 변경을 취소했습니다 (상태 변경 없음).") from exc
 
     def _run(self, tx: BatchTx, filename, data, entity, default_unit, overrides, sheet, table_selection=None,
-             *, binding=None) -> PreviewOut:
+             *, binding=None, bom_creation=None) -> PreviewOut:
         if table_selection is not None and (entity not in RANGE_ENTITIES or sheet is not None):
             raise ApiError(422, ErrorCode.XLSX_RANGE_INVALID, '표 범위는 일반 매핑 유형에서 단독으로 지정하세요.')
         if entity == workbook_reference.ENTITY:
@@ -115,9 +115,14 @@ class BatchService:
             except ValueError:
                 raise ApiError(422, ErrorCode.REQUEST_INVALID, 'Invalid capacity workbook settings.') from None
         master = self.approved_master(tx)
+        if binding is not None and binding.new_bom_policy is not None:
+            from app.ingest.bom_creation import BomCreation
+
+            bom_creation = BomCreation(self.repo.dataset_id, binding.new_bom_policy)
         try:
             return run_preview(filename, data, entity, default_unit, overrides or None, sheet, master,
-                               table_selection=table_selection, business_evidence=binding.evidence if binding else None)
+                               table_selection=table_selection,
+                               business_evidence=bom_creation or (binding.evidence if binding else None))
         except FileError as exc:
             raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from exc
 

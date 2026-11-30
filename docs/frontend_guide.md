@@ -273,3 +273,11 @@ GET /planning-inputs/readiness는 현재 작업의 승인 월수요, 실행 가�
 - `GET /batches`의 `workbook_scope`가 저장 원천의 표 범위와 종류를, `formal_source_batch_id`가 정식 초안의 원천 배치 ID를 표시한다.
 
 [업무 근거 연결 계약 및 실행 결과](WORKBOOK_LATE_BINDING_20261130.md)
+
+### 신규 기준정보 등록과 시뮬레이션
+
+- 저장된 원천 범위에서 신규 BOM을 만드는 경우 `/batches/late-binding/preview`에 `new_bom_policy`를 전달한다. 대상 조직·사업장, 적용일, 활성 정책과 단위 환산 방식으로 최대 100표를 한 번에 확인한다.
+- `/batches/late-binding/apply`에 같은 요청, `preview_digest`, `policy_confirmed: true`를 전달한다. 생성된 초안은 기존 배치 승인과 재검증을 거친다.
+- `/batches/bom-simulation`은 저장된 실제 예측 ID, 원천 범위와 확인한 정책을 요구한다. 응답의 `baseline_digest`로 시뮬레이션 내 What-if를 재현한다. 기존 계획 저장이나 승인 요청에서 시뮬레이션 ID를 사용할 수 없다.
+
+[신규 BOM과 시뮬레이션 계약](WORKBOOK_SCHEMA_FIRST_IMPORT_20261130.md)

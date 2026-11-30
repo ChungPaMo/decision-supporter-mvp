@@ -3,7 +3,7 @@ import { ForecastExecution, ForecastExecutionSummary, ForecastRunParameters, For
 import { ClassificationResult, DatasetDetail, PlanCandidate, PlanDecisionEvent, PlanDecisionRequest, PlanExecutionCommand, PlanExecutionDetail, PlanExecutionReply, PlanExecutionSummary, PlanningReply, ReceiptPage } from '../types/modules';
 import { useProductionStore } from '../store/productionStore';
 import { DBMatchReply, ClassifiedMappingReply, MappingReply, ProfileReply, SalesTransformPolicy, TransformationDetail, TransformationSummary, TransformReply, XlsxLayoutReply, XlsxTableSelection } from '../types/ingestion';
-import type { ResolutionCommand, ResolutionPreview, ResolutionTarget, StoredBatch } from '../types/businessResolution';
+import type { BomSimulationCommand, BomSimulationReply, ResolutionCommand, ResolutionPreview, ResolutionTarget, StoredBatch } from '../types/businessResolution';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
@@ -351,7 +351,15 @@ class ApiClient {
   }
 
   async applyBusinessResolution(command: ResolutionCommand, preview_digest: string) {
-    return this.request<ResolutionPreview>('POST', '/batches/late-binding/apply', { body: { ...command, preview_digest } });
+    return this.request<ResolutionPreview>('POST', '/batches/late-binding/apply', {
+      body: { ...command, preview_digest, ...(command.new_bom_policy ? { policy_confirmed: true } : {}) },
+    });
+  }
+
+  async simulateBom(body: BomSimulationCommand) {
+    return this.request<BomSimulationReply>('POST', '/batches/bom-simulation', {
+      body: { ...body, command: { ...body.command, dataset_id: currentDataset() } },
+    });
   }
 
   async bulkRecheckBatches(targets: StoredBatch[]) {

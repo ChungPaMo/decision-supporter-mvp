@@ -10,6 +10,7 @@ from app.ingest.parsing import Cell, HeaderCol, col_letter
 from app.ingest.source_metadata import table_metadata
 from app.ingest.validation import normalize_unit, parse_qty
 from app.batches.late_binding_contract import BomEvidence, StockEvidence
+from app.ingest.bom_creation import BomCreation
 
 
 BOM_RELEASE = {'BOM ID': 'bom_id', 'BOM Version': 'bom_version', 'Valid From': 'valid_from',
@@ -39,6 +40,12 @@ def standard_quantity(amount, unit, target):
 def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None, business_evidence=None):
     names = [norm_header(h.name or '') for h in sheet.header]
     route = business_table(names)
+    creation = business_evidence if isinstance(business_evidence, BomCreation) else None
+    if creation and (not route or route[1] != 'bom' or entity != 'bom'):
+        mapping = map_sheet(sheet, overrides, entity)
+        mapping.status = 'HOLD'
+        mapping.holds.insert(0, MappingHold('NEW_BOM_SOURCE_UNSUPPORTED', '신규 등록에 사용할 BOM 표 구조를 확인하세요.'))
+        return sheet, mapping
     if not route:
         return sheet, map_sheet(sheet, overrides, entity)
     if entity != route[1] and not (route[0] == 'mixed' and entity == 'material'):
@@ -138,7 +145,24 @@ def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None
     virtual = {}
     explicit = {}
     original_fields = map_sheet(sheet, overrides, entity).fields
-    if kind in ('block_bom', 'hierarchy'):
+    if creation:
+        parents = {row.cells[positions['upperpartid']].value for row in sheet.rows} if kind == 'flat_bom' else {parent}
+        if not parents or None in parents or len(parents) != 1 or (parent and parents != {parent}):
+            reasons['NEW_BOM_PARENT_AMBIGUOUS'] = '신규 BOM은 표에 근거가 있는 단일 모품목을 요구합니다.'
+        elif metadata.keys() & BOM_RELEASE.keys() or original_fields.keys() & set(BOM_RELEASE.values()):
+            reasons['NEW_BOM_LEGACY_RELEASE_PRESENT'] = '원본의 개정·효력 정보는 기존 업무 이력 경로에서 확인하세요.'
+        else:
+            parent, = parents
+            explicit = {'product_id': parent, 'base_qty': base_qty,
+                        **creation.fields(parent, parsed.table_selection)}
+            if not master or not master_item(master, parent) or parent not in master.products:
+                reasons['NEW_BOM_PARENT_NOT_APPROVED'] = '모품목과 일치하는 승인 제품 기준정보가 필요합니다.'
+            elif base_unit != master.products[parent].base_unit:
+                reasons['BOM_PARENT_UNIT'] = '기준 생산량의 단위와 승인된 모품목 단위가 일치하지 않습니다.'
+        parsed.meta['new_bom_import'] = creation.provenance(explicit)
+        parsed.meta['new_bom_import']['product_id'] = parent
+        parsed.meta['new_bom_import']['origin_cells'] = metadata_sources
+    elif kind in ('block_bom', 'hierarchy'):
         explicit = {'product_id': parent, 'base_qty': base_qty,
                     **{field: metadata.get(label) for label, field in BOM_RELEASE.items()}}
         if parent and master and parent in master.products and base_unit != master.products[parent].base_unit:
@@ -224,7 +248,8 @@ def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None
                 role_evidence[row.row] = matched_item[0]
                 line['component_type'] = matched_item[0]
                 target = matched_item[1].base_unit
-                standard = standard_quantity(raw_qty, unit, target)
+                standard = (None if creation and creation.policy.unit_conversion == 'EXACT' and unit != target
+                            else standard_quantity(raw_qty, unit, target))
                 if standard is None:
                     reasons['BOM_UNIT_INCOMPATIBLE'] = '원본 단위에서 승인 마스터 단위로의 환산 근거가 없습니다.'
                 else:
@@ -234,6 +259,10 @@ def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None
                         cells[positions[source_fields['unit']]] = Cell(target, 'text')
                         cells[positions[source_fields['qty_per']]] = Cell(format(standard, 'f'), 'number')
                         row = replace(row, cells=cells)
+                if creation and matched_item[0] == 'PRODUCT':
+                    reasons['BOM_MULTILEVEL_UNSUPPORTED'] = '제품 구성품의 정식 다단계 소요 전개 근거가 필요합니다.'
+            elif creation:
+                reasons['NEW_BOM_COMPONENT_NOT_APPROVED'] = '원본 구성품별로 일치하는 승인 품목 기준정보가 필요합니다.'
             if level == 1 and base_qty and base_unit and raw_qty is not None:
                 line['qty_per_parent_unit'] = str(Fraction(raw_qty) / Fraction(base_qty))
             if kind == 'block_bom':

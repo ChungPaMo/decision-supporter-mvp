@@ -36,7 +36,7 @@ def routing_versions(steps):
     return versions
 
 
-def validate_input(command: PlanCommand, snapshot: PlanningInput) -> None:
+def validate_input(command: PlanCommand, snapshot: PlanningInput, *, simulation_bom_sources=frozenset()) -> None:
     if snapshot.dataset_id != command.dataset_id:
         raise ApiError(409, ErrorCode.DATASET_MISMATCH, '계획 입력 스냅샷의 데이터셋이 일치하지 않습니다.')
     if snapshot.command != command:
@@ -57,8 +57,13 @@ def validate_input(command: PlanCommand, snapshot: PlanningInput) -> None:
     approved = {row.batch_id: row for row in facts.sources}
     sources = {key: row.entity for key, row in approved.items()}
     groups = {'product': facts.products, 'material': facts.materials, 'bom': facts.boms, 'inventory': facts.inventory}
+    def source_matches(entity, row):
+        if entity == 'bom' and row.batch_id in simulation_bom_sources:
+            return sources.get(row.batch_id) == 'workbook_reference' and row.source_type == 'SIMULATION_ONLY'
+        return sources.get(row.batch_id) == entity
+
     if len(sources) != len(facts.sources) or any(
-            sources.get(row.batch_id) != entity for entity, rows in groups.items() for row in rows):
+            not source_matches(entity, row) for entity, rows in groups.items() for row in rows):
         raise input_conflict('APPROVED_SOURCE_MISMATCH')
 
     units = {'PRODUCT': products, 'MATERIAL': materials}

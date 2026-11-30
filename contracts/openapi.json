@@ -1110,6 +1110,16 @@
             ],
             "title": "Evidence Ref"
           },
+          "new_bom_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewBomPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "organization_scope": {
             "anyOf": [
               {
@@ -1122,6 +1132,18 @@
               }
             ],
             "title": "Organization Scope"
+          },
+          "policy_confirmed": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Confirmed"
           },
           "preview_digest": {
             "pattern": "^[0-9a-f]{64}$",
@@ -1138,7 +1160,7 @@
             "items": {
               "$ref": "#/components/schemas/BindingTarget"
             },
-            "maxItems": 20,
+            "maxItems": 100,
             "minItems": 1,
             "title": "Targets",
             "type": "array"
@@ -1196,6 +1218,39 @@
             "title": "Formal Status",
             "type": "string"
           },
+          "planned_bom_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Bom Id"
+          },
+          "planned_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Revision"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
           "projected_records": {
             "default": 0,
             "title": "Projected Records",
@@ -1236,7 +1291,10 @@
           "evidence_origin": {
             "anyOf": [
               {
-                "const": "USER_ATTESTED",
+                "enum": [
+                  "USER_ATTESTED",
+                  "TARGET_SYSTEM_POLICY"
+                ],
                 "type": "string"
               },
               {
@@ -1314,6 +1372,16 @@
             ],
             "title": "Evidence Ref"
           },
+          "new_bom_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewBomPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "organization_scope": {
             "anyOf": [
               {
@@ -1337,7 +1405,7 @@
             "items": {
               "$ref": "#/components/schemas/BindingTarget"
             },
-            "maxItems": 20,
+            "maxItems": 100,
             "minItems": 1,
             "title": "Targets",
             "type": "array"
@@ -2623,6 +2691,130 @@
           "bom_id"
         ],
         "title": "BomScope",
+        "type": "object"
+      },
+      "BomSimulationReply": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/PlanningReply"
+          },
+          "baseline_digest": {
+            "title": "Baseline Digest",
+            "type": "string"
+          },
+          "command": {
+            "$ref": "#/components/schemas/PlanCommand"
+          },
+          "mode": {
+            "const": "SIMULATION_ONLY",
+            "default": "SIMULATION_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "pattern": "^[0-9]{1,14}(\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            "title": "Overrides",
+            "type": "object"
+          },
+          "persisted": {
+            "const": false,
+            "default": false,
+            "title": "Persisted",
+            "type": "boolean"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/NewBomPolicy"
+          },
+          "scenario_id": {
+            "format": "uuid",
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationEvidence"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "what_if": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningReply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scenario_id",
+          "baseline_digest",
+          "policy",
+          "command",
+          "overrides",
+          "sources",
+          "baseline"
+        ],
+        "title": "BomSimulationReply",
+        "type": "object"
+      },
+      "BomSimulationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "$ref": "#/components/schemas/PlanCommand"
+          },
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_baseline_digest": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Baseline Digest"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "pattern": "^[0-9]{1,14}(\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            "title": "Overrides",
+            "type": "object"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/NewBomPolicy"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BindingTarget"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "policy",
+          "confirmed",
+          "targets",
+          "command"
+        ],
+        "title": "BomSimulationRequest",
         "type": "object"
       },
       "BulkRecheck": {
@@ -6810,6 +7002,52 @@
         "title": "MaterialRequirement",
         "type": "object"
       },
+      "NewBomPolicy": {
+        "additionalProperties": false,
+        "description": "Destination settings. These are never evidence of a legacy release.",
+        "properties": {
+          "activation": {
+            "default": "INACTIVE",
+            "enum": [
+              "INACTIVE",
+              "ACTIVE_IF_NO_OVERLAP"
+            ],
+            "title": "Activation",
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "organization": {
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,39}$",
+            "title": "Organization",
+            "type": "string"
+          },
+          "site": {
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,39}$",
+            "title": "Site",
+            "type": "string"
+          },
+          "unit_conversion": {
+            "default": "EXACT",
+            "enum": [
+              "EXACT",
+              "SI_MASS"
+            ],
+            "title": "Unit Conversion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organization",
+          "site",
+          "effective_from"
+        ],
+        "title": "NewBomPolicy",
+        "type": "object"
+      },
       "PagePoint": {
         "additionalProperties": false,
         "properties": {
@@ -10570,6 +10808,48 @@
         "title": "SheetSample",
         "type": "object"
       },
+      "SimulationEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldMappingOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/BomLineRecordOut"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "source_result_digest": {
+            "title": "Source Result Digest",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/BindingTarget"
+          },
+          "workbook_metadata_cells": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Workbook Metadata Cells",
+            "type": "object"
+          }
+        },
+        "required": [
+          "target",
+          "source_result_digest",
+          "fields",
+          "workbook_metadata_cells",
+          "records"
+        ],
+        "title": "SimulationEvidence",
+        "type": "object"
+      },
       "SkippedProduct": {
         "additionalProperties": true,
         "properties": {
@@ -12365,6 +12645,131 @@
           }
         },
         "summary": "파일 업로드 → 원본 보관 + 검증 (승인 전, 업무 테이블 반영 없음)",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/batches/bom-simulation": {
+      "post": {
+        "operationId": "simulate_bom_batches_bom_simulation_post",
+        "parameters": [
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomSimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomSimulationReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Calculate a read-only BOM scenario with a stored forecast and exact workbook sources",
         "tags": [
           "batches"
         ]

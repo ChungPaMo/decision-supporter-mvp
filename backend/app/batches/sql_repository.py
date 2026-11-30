@@ -69,6 +69,15 @@ class SqlBatchTx:
                 AND indisvalid AND indisunique
             )"""), {'index_name': BINDING_INDEX}).scalar_one())
 
+    def new_bom_scopes(self, lock=False):
+        if lock:
+            self.c.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(current_schema(), 763003))"))
+        return {tuple(row) for row in self.c.execute(text("""SELECT DISTINCT
+            validation_result #>> '{late_binding,new_bom_policy,organization}',
+            validation_result #>> '{late_binding,new_bom_policy,site}'
+            FROM import_batch WHERE entity='bom' AND status <> 'REJECTED'
+              AND validation_result->'late_binding' ? 'new_bom_policy'"""))}
+
     def find_live_reference(self, sha256: str, selection: dict) -> BatchRecord | None:
         row = self.c.execute(text(f"""SELECT {_COLS} FROM import_batch WHERE source_sha256=:sha
             AND entity='workbook_reference' AND status <> 'REJECTED'

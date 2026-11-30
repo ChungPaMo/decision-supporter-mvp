@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const canonicalRange = range => JSON.stringify(Object.entries(range).sort(([a],[b])=>a.localeCompare(b)));
 const key = (sha, range) => sha + ':' + canonicalRange(range);
 
-export async function recheckOriginalReviews({ request, api, scope, approved, matches }) {
+export function storedReviewTargets(approved, matches) {
   // This panel derives scopes from live match and stored-source responses, without loading gold as evidence.
   const sources = new Map(approved.filter(batch => batch.workbook_scope).map(batch =>
     [key(batch.file.sha256, batch.workbook_scope.selection), batch]));
@@ -18,6 +18,11 @@ export async function recheckOriginalReviews({ request, api, scope, approved, ma
     }
   }
   assert.deepEqual([groups.bom.length, groups.inventory.length], [91, 7]);
+  return groups;
+}
+
+export async function recheckOriginalReviews({ request, api, scope, approved, matches }) {
+  const groups = storedReviewTargets(approved, matches);
   const out = {};
   for (const [entity, targets] of Object.entries(groups)) {
     const counts = { checked: 0, ready: 0, blocker_codes: {} };

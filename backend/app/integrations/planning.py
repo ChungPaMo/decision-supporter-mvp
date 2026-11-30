@@ -210,10 +210,10 @@ def execute(command: PlanCommand, provider_factory=get_source_provider) -> Plann
     return run_snapshot(command, snapshot)
 
 
-def run_snapshot(command: PlanCommand, snapshot: PlanningInput) -> PlanningReply:
+def run_snapshot(command: PlanCommand, snapshot: PlanningInput, *, simulation_bom_sources=frozenset()) -> PlanningReply:
     planning = require_engine()
     # Prevent a provider mismatch and module mutation from changing the authoritative command/provenance.
-    validate_input(command, snapshot)
+    validate_input(command, snapshot, simulation_bom_sources=simulation_bom_sources)
     snapshot = with_input_coverage(snapshot)
     if command.scenario == 'WHAT_IF':
         validate_overrides(command, snapshot)

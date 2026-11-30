@@ -4,12 +4,15 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { runSupport, uploadSupport } from './upload-workspace-support.mjs';
 import { recheckOriginalReviews } from './upload-workspace-resolution.mjs';
+import { previewBeforeMasters, verifySchemaFirst } from './upload-workspace-schema-first.mjs';
 
 const {chromium, expect} = createRequire(path.resolve('frontend/package.json'))('@playwright/test');
 const {UPLOAD_E2E_WEB: web, UPLOAD_E2E_API: api, UPLOAD_E2E_SCREENSHOTS: captures, UPLOAD_E2E_SUPPORT_DIR: support} = process.env;
 const frozenOnly = process.env.UPLOAD_E2E_FROZEN_ONLY === '1';
 const release = process.env.UPLOAD_E2E_FINAL_RELEASE === '1';
 const verifyLateBinding = frozenOnly && process.env.UPLOAD_E2E_LATE_BINDING === '1';
+const schemaFirst = process.env.UPLOAD_E2E_SCHEMA_FIRST === '1';
+if (schemaFirst) assert.ok(release, 'Schema-first check expects the same-workspace release fixture.');
 if (release) assert.ok(frozenOnly && support && verifyLateBinding, 'Release checks require the original corpus and separately uploaded support');
 else if (frozenOnly) assert.ok(!support, 'The frozen regression uses exactly the original 200 uploads');
 for (const address of [web, api]) assert.match(address ?? '', /^http:\/\/127\.0\.0\.1:\d+$/);
@@ -44,7 +47,10 @@ page.on('response', async response => {
 const posted = route => events.filter(event=>event[0]==='POST' && event[1]===route);
 async function shot(name, locator) {
   if (!captures) return;
-  if (locator && /^(04|05|09|10|11|17)-/.test(name)) await locator.evaluate(element => element.scrollIntoView({block:'start'}));
+  if (locator && /^(04|05|09|10|11|17|18|19|20|21|22)-/.test(name)) await locator.evaluate((element, offset) => {
+    element.scrollIntoView({block:'start'});
+    if (offset) window.scrollBy(0, -offset);
+  }, /^(20|21|22)-/.test(name) ? 115 : 0);
   else await page.evaluate(()=>window.scrollTo(0,0));
   await fs.mkdir(captures,{recursive:true});
   await page.screenshot({path:path.join(captures,name+'.png'),animations:'disabled'});
@@ -137,6 +143,16 @@ try {
   const requests = posted('/ingest/db-match').length;
   await tab('문서 분류').click();
   await tab('DB 매칭').click();
+  await expect.poll(() => page.evaluate(datasetId => new Promise((resolve, reject) => {
+    const request = indexedDB.open('chungpamo-workspace-drafts', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const saved = db.transaction('ingestion').objectStore('ingestion').get(datasetId);
+      saved.onerror = () => { db.close(); reject(saved.error); };
+      saved.onsuccess = () => { db.close(); resolve(saved.result?.intakeTab); };
+    };
+  }), scope), { intervals: [350], timeout: 15000 }).toBe('match');
   await page.reload();
   await expect(results).toBeVisible();
   await expect(column).toHaveValue('component_id');
@@ -291,9 +307,10 @@ try {
   await page.goto(web+'/#plan');
   await expect(page.getByText('먼저 수요 예측을 실행해야 합니다.',{exact:true})).toBeVisible();
   await shot('08-plan-input-missing');
-  let supportResult, resolution;
+  let supportResult, resolution, schemaBefore, schemaResult;
   if (release) {
     const before = await recheckOriginalReviews({ request: page.request, api, scope, approved, matches: matchReplies });
+    if (schemaFirst) schemaBefore = await previewBeforeMasters(page, api, scope, approved, matchReplies);
     await page.goto(web+'/#ingest');
     supportBatches = await uploadSupport({ page, expect, support, read, shot, scope });
     const after = await recheckOriginalReviews({ request: page.request, api, scope, approved, matches: matchReplies });
@@ -302,6 +319,7 @@ try {
     assert.equal((await read('/demand/monthly')).total,0);
   }
   if (support) supportResult = await runSupport({ page, expect, web, support, read, shot, approved: supportBatches });
+  if (schemaFirst) schemaResult = { before_master: schemaBefore, ...await verifySchemaFirst({ page, expect, web, api, scope, read, shot }) };
 
   await page.goto(web+'/#ingest');
   await tab('문서 분류').click();
@@ -318,7 +336,7 @@ try {
       input_demand_rows:readiness.approved_demand_rows,forecast_can_run:false,plan_can_run:false,
       late_binding_drafts:formalDrafts.length, late_binding_resolved:formalDrafts.filter(row=>row.formal_status==='READY_FOR_APPROVAL').length,
       late_binding_user_actions:verifyLateBinding ? {target_selections:2,previews:1,positive_confirmations:1} : undefined,
-      support_result:supportResult, resolution_replay:resolution},null,2));
+      support_result:supportResult, resolution_replay:resolution, schema_first:schemaResult},null,2));
   }
 } catch (error) {
   if (captures) {

@@ -102,17 +102,18 @@ set "UPLOAD_E2E_SUPPORT_DIR=.artifacts\ingestion-e2e-dataset"
 set "UPLOAD_E2E_FROZEN_ONLY=1"
 set "UPLOAD_E2E_LATE_BINDING=1"
 set "UPLOAD_E2E_FINAL_RELEASE=1"
+set "UPLOAD_E2E_SCHEMA_FIRST=1"
 node tests\e2e\upload-workspace-browser.mjs
 ```
 
-`UPLOAD_E2E_SUPPORT_DIR`과 `UPLOAD_E2E_FINAL_RELEASE`를 비우면 원본 200개만 검증하고 예측·계획 입력 부족을 확인한다. 버튼 순서와 기존 승인 데이터의 충돌 조건은 [사용자 조작 및 화면 기록](docs/E2E_SERVICE_DEMO.md)을 참고한다.
+`UPLOAD_E2E_SCHEMA_FIRST=1`은 보완 마스터 승인 전후에 신규 BOM 미리보기와 초안 승인, 별도 시뮬레이션·What-if를 추가 검증한다. `UPLOAD_E2E_SUPPORT_DIR`, `UPLOAD_E2E_FINAL_RELEASE`, `UPLOAD_E2E_SCHEMA_FIRST`를 비우면 원본 200개만 검증하고 예측·계획 입력 부족을 확인한다. 버튼 순서와 기존 승인 데이터의 충돌 조건은 [사용자 조작 및 화면 기록](docs/E2E_SERVICE_DEMO.md)을 참고한다.
 
 고정 590건의 업무 근거 확인은 `UPLOAD_E2E_FROZEN_ONLY=1`과 `UPLOAD_E2E_LATE_BINDING=1`을 함께 설정한다. 이 검사는 받지 못한 업무 사실을 입력하지 않고, 저장된 원본 두 표를 함께 재검증해 초안 보류와 정식 승인 차단을 확인한다. 기존 `0011` 운영 DB에서 일반 매칭과 기존 배치 경로를 사용할 수 있다. 근거 미리보기는 실행되고 표 범위별 정식 초안 쓰기는 해당 인덱스가 없으면 409로 차단된다.
 
 원천 승인 결과도 동결 정답과 대조하려면 위 브라우저 실행이 만든 `result.json`과 같은 검증 DB의 `DATABASE_URL`을 사용한다. 이 SQL 검사는 루프백 전용 `mapping_gold_e2e` DB에서만 실행할 수 있다. 결과 경로에는 새 파일명을 지정한다.
 
 ```bat
-.\.venv\Scripts\python.exe scripts\verify_frozen_browser_rows.py contracts\examples\workbook_db_gold_f874ddeb.json.gz .artifacts\upload-workspace-captures\result.json .artifacts\workbook-sql-score.json --with-late-binding --with-support
+.\.venv\Scripts\python.exe scripts\verify_frozen_browser_rows.py contracts\examples\workbook_db_gold_f874ddeb.json.gz .artifacts\upload-workspace-captures\result.json .artifacts\workbook-sql-score.json --with-late-binding --with-support --with-schema-first
 ```
 
 ## 최초 설치 시 한 번만
