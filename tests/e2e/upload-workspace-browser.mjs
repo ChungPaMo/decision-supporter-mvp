@@ -3,12 +3,15 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { runSupport, uploadSupport } from './upload-workspace-support.mjs';
+import { recheckOriginalReviews } from './upload-workspace-resolution.mjs';
 
 const {chromium, expect} = createRequire(path.resolve('frontend/package.json'))('@playwright/test');
 const {UPLOAD_E2E_WEB: web, UPLOAD_E2E_API: api, UPLOAD_E2E_SCREENSHOTS: captures, UPLOAD_E2E_SUPPORT_DIR: support} = process.env;
 const frozenOnly = process.env.UPLOAD_E2E_FROZEN_ONLY === '1';
+const release = process.env.UPLOAD_E2E_FINAL_RELEASE === '1';
 const verifyLateBinding = frozenOnly && process.env.UPLOAD_E2E_LATE_BINDING === '1';
-if (frozenOnly) assert.ok(!support, 'The frozen regression uses exactly the original 200 uploads');
+if (release) assert.ok(frozenOnly && support && verifyLateBinding, 'Release checks require the original corpus and separately uploaded support');
+else if (frozenOnly) assert.ok(!support, 'The frozen regression uses exactly the original 200 uploads');
 for (const address of [web, api]) assert.match(address ?? '', /^http:\/\/127\.0\.0\.1:\d+$/);
 const inbox = 'modules/file_classifier/samples/inbox';
 const browser = await chromium.launch({channel:'msedge'});
@@ -41,7 +44,7 @@ page.on('response', async response => {
 const posted = route => events.filter(event=>event[0]==='POST' && event[1]===route);
 async function shot(name, locator) {
   if (!captures) return;
-  if (locator && /^(04|05|09|10|11)-/.test(name)) await locator.evaluate(element => element.scrollIntoView({block:'start'}));
+  if (locator && /^(04|05|09|10|11|17)-/.test(name)) await locator.evaluate(element => element.scrollIntoView({block:'start'}));
   else await page.evaluate(()=>window.scrollTo(0,0));
   await fs.mkdir(captures,{recursive:true});
   await page.screenshot({path:path.join(captures,name+'.png'),animations:'disabled'});
@@ -146,7 +149,7 @@ try {
   page.once('dialog', dialog=>dialog.dismiss());
   await button(/매칭 완료 자료 등록·승인/).click();
   assert.equal((await read('/batches')).total,0);
-  const supportBatches = support ? await uploadSupport({ page, expect, support, read, shot, scope }) : [];
+  let supportBatches = support && !release ? await uploadSupport({ page, expect, support, read, shot, scope }) : [];
   page.once('dialog', dialog=>dialog.accept());
   await button(/매칭 완료 자료 등록·승인/).click();
   await expect(page.getByText(/등록·승인 \d+건 완료/)).toBeVisible({timeout:360000});
@@ -179,7 +182,7 @@ try {
   assert.equal(readiness.approved_demand_rows,0);
   assert.equal(readiness.usable_forecast_executions,0);
   assert.ok(readiness.gaps.some(gap=>gap.input==='monthly_demand'));
-  if (support) {
+  if (supportBatches.length) {
     for (const batch of supportBatches) {
       const persisted = await read('/batches/'+batch.batch_id);
       assert.equal(persisted.status,'APPROVED');
@@ -288,7 +291,17 @@ try {
   await page.goto(web+'/#plan');
   await expect(page.getByText('먼저 수요 예측을 실행해야 합니다.',{exact:true})).toBeVisible();
   await shot('08-plan-input-missing');
-  if (support) await runSupport({ page, expect, web, support, read, shot, approved: supportBatches });
+  let supportResult, resolution;
+  if (release) {
+    const before = await recheckOriginalReviews({ request: page.request, api, scope, approved, matches: matchReplies });
+    await page.goto(web+'/#ingest');
+    supportBatches = await uploadSupport({ page, expect, support, read, shot, scope });
+    const after = await recheckOriginalReviews({ request: page.request, api, scope, approved, matches: matchReplies });
+    resolution = { before, after };
+    console.log('Read-only original review replay:', resolution);
+    assert.equal((await read('/demand/monthly')).total,0);
+  }
+  if (support) supportResult = await runSupport({ page, expect, web, support, read, shot, approved: supportBatches });
 
   await page.goto(web+'/#ingest');
   await tab('문서 분류').click();
@@ -304,7 +317,8 @@ try {
       manual_column_edits:1,automatic_approved:approved.length,source_rows:coverage.sourceRows,
       input_demand_rows:readiness.approved_demand_rows,forecast_can_run:false,plan_can_run:false,
       late_binding_drafts:formalDrafts.length, late_binding_resolved:formalDrafts.filter(row=>row.formal_status==='READY_FOR_APPROVAL').length,
-      late_binding_user_actions:verifyLateBinding ? {target_selections:2,previews:1,positive_confirmations:1} : undefined},null,2));
+      late_binding_user_actions:verifyLateBinding ? {target_selections:2,previews:1,positive_confirmations:1} : undefined,
+      support_result:supportResult, resolution_replay:resolution},null,2));
   }
 } catch (error) {
   if (captures) {

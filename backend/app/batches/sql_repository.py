@@ -62,6 +62,13 @@ class SqlBatchTx:
             {'sha': sha256, 'entity': entity, 'selection': json.dumps(selection)}).first()
         return _rec(row) if row else None
 
+    def late_binding_writes_available(self):
+        return bool(self.c.execute(text("""SELECT EXISTS (
+            SELECT 1 FROM pg_index
+            WHERE indexrelid=to_regclass(:index_name) AND indrelid=to_regclass('import_batch')
+                AND indisvalid AND indisunique
+            )"""), {'index_name': BINDING_INDEX}).scalar_one())
+
     def find_live_reference(self, sha256: str, selection: dict) -> BatchRecord | None:
         row = self.c.execute(text(f"""SELECT {_COLS} FROM import_batch WHERE source_sha256=:sha
             AND entity='workbook_reference' AND status <> 'REJECTED'

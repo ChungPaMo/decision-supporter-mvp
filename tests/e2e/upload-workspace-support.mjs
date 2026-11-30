@@ -3,6 +3,12 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+function registrationDetails(page) {
+  return page.locator('details.intake-details').filter({
+    has: page.getByText('등록·승인 내역과 추가 자료', { exact: true }),
+  });
+}
+
 export async function uploadSupport({ page, expect, support, read, shot, scope }) {
   const button = (name, base = page) => base.getByRole('button', { name, exact: true });
   const uploads = ['01_products.csv', '02_materials.csv', '03_bom.csv', '04_inventory.csv',
@@ -10,8 +16,10 @@ export async function uploadSupport({ page, expect, support, read, shot, scope }
   const manifest = JSON.parse(await fs.readFile('contracts/examples/ingestion_e2e_source_manifest.json', 'utf8'));
   const docs = page.getByRole('region', { name: '문서 종류 분류 결과' });
   const results = page.getByRole('region', { name: 'DB 매칭 결과' });
-  const details = page.locator('details.intake-details');
+  const details = registrationDetails(page);
   const approved = [];
+  await page.getByRole('tab', { name: '문서 분류', exact: true }).click();
+  await expect(docs.locator('tbody tr')).toHaveCount(200);
   for (const [files, total] of [[uploads.slice(0, 2), 202], [uploads.slice(2, 5), 205], [uploads.slice(5), 208]]) {
     await page.getByRole('tab', { name: '문서 분류', exact: true }).click();
     assert.equal(await page.evaluate(() => sessionStorage.getItem('chungpamo.upload-workspace.v1')), scope);
@@ -59,7 +67,7 @@ export async function runSupport({ page, expect, web, support, read, shot, appro
 
   await page.goto(web + '/#ingest');
   await page.getByRole('tab', { name: 'DB 매칭', exact: true }).click();
-  const details = page.locator('details.intake-details');
+  const details = registrationDetails(page);
   if (!(await details.evaluate(element => element.open))) await details.locator(':scope > summary').click();
   const openSales = button('열기', panel('판매 원장으로 월별 수요 만들기'));
   if (await openSales.isVisible()) await openSales.click();
@@ -129,5 +137,9 @@ export async function runSupport({ page, expect, web, support, read, shot, appro
   assert.deepEqual(sourceBase.result_snapshot, base.result_snapshot);
   assert.equal((await read(`/plan-executions/${child.execution_id}`)).base_plan_execution_id, base.execution_id);
   await shot('15-plan-history');
-  console.log('Same-workspace support:', { approved: approved.length, demand: 498, forecast: 27, plans: 3, saved: 2 });
+  const summary = { approved: approved.length, sales_source_rows: transformed.counts.source_rows,
+    demand: demandRows.length, forecast: forecast.result.forecasts.length,
+    plans: preview.result.plans.length, saved: 2, engine: base.data_origin };
+  console.log('Same-workspace support:', summary);
+  return summary;
 }

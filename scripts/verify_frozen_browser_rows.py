@@ -24,6 +24,7 @@ def main():
     for name in ('gold','browser','output'):
         parser.add_argument(name,type=Path)
     parser.add_argument('--with-late-binding', action='store_true')
+    parser.add_argument('--with-support', action='store_true')
     args=parser.parse_args()
     cfg=get_settings()
     url=make_url(cfg.database_url)
@@ -42,7 +43,15 @@ def main():
     calculations = 0
     with get_dataset_engine(scope).connect() as db:
         totals=Counter(dict(db.execute(text('SELECT entity,count(*) FROM import_batch WHERE status=\'APPROVED\' GROUP BY entity')).all()))
-        assert totals=={'workbook_reference':385}
+        expected_totals = {'workbook_reference': 385}
+        if args.with_support:
+            expected_totals.update(product=1, material=1, bom=1, inventory=1, capacity=3, routing=1, monthly_demand=1)
+            originals = {doc['sha256'] for doc in gold['documents']}
+            formal_shas = set(db.execute(text("""SELECT source_sha256 FROM import_batch
+                WHERE status='APPROVED' AND entity<>'workbook_reference'""")).scalars())
+            assert not originals & formal_shas, 'The original run and supplemental approvals must remain attributable.'
+            assert browser['support_result']['demand'] == 498
+        assert totals == expected_totals
         for row in db.execute(text('''SELECT r.source_row,r.source_sheet,r.document_kind,r.reference_kind,r.values_json,r.periods,
                      b.source_sha256,b.validation_result->'table_selection' AS area
                      FROM workbook_reference_record r JOIN import_batch b ON b.batch_id=r.batch_id

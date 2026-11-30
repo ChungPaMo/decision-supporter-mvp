@@ -70,6 +70,8 @@ def late_binding(service: BatchService, request):
     apply_digest = getattr(request, 'preview_digest', None)
     pending, entries, stock_keys = [], [], set()
     with service._tx() as tx:
+        if apply_digest is not None and not tx.late_binding_writes_available():
+            raise ApiError(409, ErrorCode.REQUEST_INVALID, '정식 초안 저장에는 이 작업의 0012 범위 인덱스가 필요합니다.')
         # Consistent lock ordering serializes retries sharing a source.
         for target in sorted(request.targets, key=lambda item: item.source_batch_id):
             source = tx.get_batch(target.source_batch_id, lock=apply_digest is not None)

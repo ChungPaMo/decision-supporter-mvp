@@ -61,6 +61,7 @@ def source_batches(monkeypatch):
 
     monkeypatch.setattr(FakeTx, 'find_late_draft', find, raising=False)
     monkeypatch.setattr(FakeTx, 'insert_batch', insert)
+    monkeypatch.setattr(FakeTx, 'late_binding_writes_available', lambda _: True, raising=False)
     return repo, {'entity':'bom', 'reviewed_by':'REVIEWER-01', 'targets':payload}
 
 
@@ -127,6 +128,16 @@ def test_scope_mismatch_is_visible_and_refuses_confirmation(source_batches):
     with pytest.raises(ApiError) as error:
         late_binding(svc, BindingApply.model_validate({**body, 'preview_digest':plan.preview_digest}))
     assert error.value.code == 'REQUEST_INVALID' and len(repo.state.batches) == 2
+
+
+def test_read_only_preview_on_previous_schema_cannot_create_a_draft(source_batches, monkeypatch):
+    repo, body = source_batches
+    monkeypatch.setattr(FakeTx, 'late_binding_writes_available', lambda _: False)
+    svc = BatchService(repo)
+    preview = late_binding(svc, BindingRequest.model_validate(body))
+    with pytest.raises(ApiError, match='0012'):
+        late_binding(svc, BindingApply.model_validate({**body, 'preview_digest': preview.preview_digest}))
+    assert len(repo.state.batches) == 2
 
 
 def test_optional_calculated_hours_do_not_replace_reported_hours():
