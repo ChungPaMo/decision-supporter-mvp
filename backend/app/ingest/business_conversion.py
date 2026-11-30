@@ -9,6 +9,7 @@ from app.ingest.mapping import ABSOLUTE_COLUMN, MappingHold, excluded_columns, m
 from app.ingest.parsing import Cell, HeaderCol, col_letter
 from app.ingest.source_metadata import table_metadata
 from app.ingest.validation import normalize_unit, parse_qty
+from app.batches.late_binding_contract import BomEvidence, StockEvidence
 
 
 BOM_RELEASE = {'BOM ID': 'bom_id', 'BOM Version': 'bom_version', 'Valid From': 'valid_from',
@@ -35,7 +36,7 @@ def standard_quantity(amount, unit, target):
     return None
 
 
-def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None):
+def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None, business_evidence=None):
     names = [norm_header(h.name or '') for h in sheet.header]
     route = business_table(names)
     if not route:
@@ -94,6 +95,36 @@ def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None
             metadata_conflicts = [label for label in metadata_conflicts if label in release_labels]
         if metadata_conflicts:
             reasons['SOURCE_METADATA_CONFLICT'] = '표와 연결된 원본 메타데이터의 값이 서로 다릅니다.'
+    if isinstance(business_evidence, BomEvidence) and kind in ('flat_bom', 'hierarchy', 'block_bom'):
+        evidence = business_evidence
+        parents = {row.cells[positions['upperpartid']].value for row in sheet.rows} if kind == 'flat_bom' else {metadata.get('Material')}
+        if parents != {evidence.product_id}:
+            reasons['EVIDENCE_SCOPE_MISMATCH'] = '확인한 부모 품목과 원본 표의 부모 품목이 일치해야 합니다.'
+        else:
+            merge_evidence(metadata, reasons, {
+                'BOM ID': evidence.bom_id, 'BOM Version': evidence.bom_version,
+                'Valid From': evidence.valid_from.isoformat(),
+                'Valid To': evidence.valid_to.isoformat() if evidence.valid_to else None,
+                'BOM Status': evidence.release_status, 'Is Active': str(evidence.is_active).lower(),
+                'Material': evidence.product_id,
+            })
+            old_basis = metadata.get('기준수량') or metadata.get('Base Qty (EA)')
+            new_basis = f'{evidence.base_qty:f} {evidence.base_unit}'
+            if old_basis:
+                old_amount, _, old_unit = old_basis.partition(' ')
+                unit = normalize_unit(old_unit or metadata.get('기준 단위', '') or ('EA' if 'Base Qty (EA)' in metadata else ''))
+                try:
+                    same_basis = Decimal(old_amount) == evidence.base_qty and unit == evidence.base_unit
+                except ArithmeticError:
+                    same_basis = False
+                if not same_basis:
+                    reasons['EVIDENCE_VALUE_CONFLICT'] = '연결한 기준 수량·단위가 원본과 다릅니다.'
+            else:
+                merge_evidence(metadata, reasons, {'기준수량': new_basis, '기준 단위': evidence.base_unit})
+    elif isinstance(business_evidence, StockEvidence) and kind in ('balance', 'physical'):
+        merge_evidence(metadata, reasons, {'as_of_date': business_evidence.as_of_date.isoformat(),
+                                          'snapshot_scope': business_evidence.warehouse_scope,
+                                          'stock_unit': business_evidence.unit})
     parent = metadata.get('Material')
     basis = metadata.get('기준수량') or metadata.get('Base Qty (EA)', '')
     base = re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)\s*(\S*)', basis)
@@ -238,6 +269,11 @@ def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None
                 line['item_type'] = matched_item[0]
             line.update(item=item_code, on_hand_qty=actual, warehouse=value('창고'),
                         unit=normalize_unit(value('단위', 'unit') or metadata.get('stock_unit', '')))
+            if isinstance(business_evidence, StockEvidence):
+                if business_evidence.unit and line['unit'] != business_evidence.unit:
+                    reasons['EVIDENCE_VALUE_CONFLICT'] = '추가 근거의 단위가 원본 재고 단위와 다릅니다.'
+                if kind == 'balance' and value('창고') not in ('전사합계', '전체창고합계'):
+                    reasons['EVIDENCE_SCOPE_MISMATCH'] = '창고별 재고에는 전사 합계 확인을 적용할 수 없습니다.'
             if kind == 'balance':
                 amounts = [qty(col) for col in ('기초수량', '입고수량', '출고수량')]
                 if None in amounts or actual is None or actual < 0 or amounts[0] + amounts[1] - amounts[2] != actual:
@@ -301,3 +337,15 @@ def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None
                                      metadata_sources=metadata_sources, metadata_conflicts=metadata_conflicts,
                                      approved_type_matches=len(role_evidence))
     return selected, mapping
+
+
+def merge_evidence(metadata, reasons, values):
+    for label, value in values.items():
+        if value is None:
+            continue
+        current = metadata.get(label)
+        accepted_scope = label == 'snapshot_scope' and {current, value} <= {'전사합계', '전체창고합계', 'COMPANY_TOTAL'}
+        if current is not None and current.casefold() != value.casefold() and not accepted_scope:
+            reasons['EVIDENCE_VALUE_CONFLICT'] = '추가 업무 근거와 원본에 적힌 값이 서로 다릅니다.'
+        else:
+            metadata[label] = current or value

@@ -38,6 +38,7 @@ from app.ingest.pipeline import (
 )
 from app.ingest.validation import MasterData
 from contracts.interfaces.xlsx import XlsxTableSelection
+from app.batches.late_binding_contract import LateBinding
 
 ACTOR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{1,59}$")      # 역할 코드 (예: REVIEWER-01). 공백·한글(실명) 불가
 MAX_LISTED = 50
@@ -90,7 +91,8 @@ class BatchService:
         except RepositoryError as exc:
             raise ApiError(500, ErrorCode.PERSISTENCE_ERROR, "저장 중 오류가 발생해 모든 변경을 취소했습니다 (상태 변경 없음).") from exc
 
-    def _run(self, tx: BatchTx, filename, data, entity, default_unit, overrides, sheet, table_selection=None) -> PreviewOut:
+    def _run(self, tx: BatchTx, filename, data, entity, default_unit, overrides, sheet, table_selection=None,
+             *, binding=None) -> PreviewOut:
         if table_selection is not None and (entity not in RANGE_ENTITIES or sheet is not None):
             raise ApiError(422, ErrorCode.XLSX_RANGE_INVALID, '표 범위는 일반 매핑 유형에서 단독으로 지정하세요.')
         if entity == workbook_reference.ENTITY:
@@ -115,7 +117,7 @@ class BatchService:
         master = self.approved_master(tx)
         try:
             return run_preview(filename, data, entity, default_unit, overrides or None, sheet, master,
-                               table_selection=table_selection)
+                               table_selection=table_selection, business_evidence=binding.evidence if binding else None)
         except FileError as exc:
             raise ApiError(exc.http_status, ErrorCode(exc.code), exc.message) from exc
 
@@ -126,8 +128,19 @@ class BatchService:
                           sorted(tx.list_known_boms(), key=lambda bom: bom.bom_id))
 
     @staticmethod
-    def _settings(default_unit, overrides, sheet) -> dict:
-        return {"default_unit": default_unit, "column_overrides": overrides or {}, "sheet": sheet}
+    def _settings(default_unit, overrides, sheet, binding=None) -> dict:
+        settings = {"default_unit": default_unit, "column_overrides": overrides or {}, "sheet": sheet}
+        if binding is not None:
+            settings["late_binding"] = binding.model_dump(mode='json')
+        return settings
+
+    @staticmethod
+    def _binding(batch: BatchRecord) -> LateBinding | None:
+        stored = (batch.validation_result or {}).get('late_binding')
+        try:
+            return LateBinding.model_validate(stored) if stored is not None else None
+        except ValidationError:
+            raise ApiError(409, ErrorCode.RESULT_CHANGED, '저장된 원천 연결을 확인하세요.') from None
 
     @staticmethod
     def _stored_selection(batch: BatchRecord) -> XlsxTableSelection | None:
@@ -283,6 +296,8 @@ class BatchService:
                 raise ApiError(409, ErrorCode.BATCH_FINALIZED, "이미 승인 또는 반려된 배치는 수정할 수 없습니다.", {"status": b.status})
             if b.version != expected_version:
                 raise ApiError(409, ErrorCode.VERSION_CONFLICT, "다른 변경이 먼저 반영되었습니다. 다시 조회한 뒤 시도하세요.", {"current_version": b.version})
+            if self._binding(b):
+                raise ApiError(409, ErrorCode.REQUEST_INVALID, '원천 연결 초안은 업무 정보 미리보기에서 수정·재검증하세요.')
             if default_unit is _Setting.OMITTED:
                 default_unit = b.default_unit
             if sheet is _Setting.OMITTED:
@@ -319,9 +334,16 @@ class BatchService:
                                {"current_result_digest": b.result_digest})
             # 저장된 원본과 검증 당시의 범위로 결과를 다시 계산한다.
             self._verify_transformation(tx, b, tx.transformation_for_batch(batch_id))
-            settings = self._settings(b.default_unit, b.column_overrides, b.sheet_filter)
-            preview = self._run(tx, b.source_name, tx.get_file(batch_id), b.entity, b.default_unit, b.column_overrides,
-                                b.sheet_filter, self._stored_selection(b))
+            binding = self._binding(b)
+            if binding:
+                from app.batches.late_binding import saved_source, verified_file
+
+                raw = verified_file(tx, saved_source(self, tx, binding, b))
+            else:
+                raw = tx.get_file(batch_id)
+            settings = self._settings(b.default_unit, b.column_overrides, b.sheet_filter, binding)
+            preview = self._run(tx, b.source_name, raw, b.entity, b.default_unit, b.column_overrides,
+                                b.sheet_filter, self._stored_selection(b), binding=binding)
             if preview.status != BatchStatus.READY_FOR_APPROVAL.value or result_digest(preview, settings) != b.result_digest:
                 raise ApiError(409, ErrorCode.RESULT_CHANGED,
                                "저장된 원본을 다시 검증한 결과가 기존 결과와 다릅니다 (검증 규칙이 바뀌었을 수 있음). 다시 검증한 뒤 승인하세요.",

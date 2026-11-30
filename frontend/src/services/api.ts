@@ -3,6 +3,7 @@ import { ForecastExecution, ForecastExecutionSummary, ForecastRunParameters, For
 import { ClassificationResult, DatasetDetail, PlanCandidate, PlanDecisionEvent, PlanDecisionRequest, PlanExecutionCommand, PlanExecutionDetail, PlanExecutionReply, PlanExecutionSummary, PlanningReply, ReceiptPage } from '../types/modules';
 import { useProductionStore } from '../store/productionStore';
 import { DBMatchReply, ClassifiedMappingReply, MappingReply, ProfileReply, SalesTransformPolicy, TransformationDetail, TransformationSummary, TransformReply, XlsxLayoutReply, XlsxTableSelection } from '../types/ingestion';
+import type { ResolutionCommand, ResolutionPreview, ResolutionTarget, StoredBatch } from '../types/businessResolution';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
@@ -95,6 +96,22 @@ class ApiClient {
 
   async transformPreview(files: File[], policy: SalesTransformPolicy, useApprovedMaster: boolean, selections: Record<string, XlsxTableSelection> = {}): Promise<TransformReply> {
     return this.request('POST', '/ingest/transform-preview?offset=0&limit=500', { formData: this.transformForm(files, policy, useApprovedMaster, selections) });
+  }
+
+  async previewStoredSales(targets: ResolutionTarget[], policy: SalesTransformPolicy, use_approved_master: boolean) {
+    return this.request<TransformReply>('POST', '/ingest/transformations/stored-sales/preview', {
+      body: { targets, policy, use_approved_master },
+    });
+  }
+
+  async saveStoredSales(targets: ResolutionTarget[], policy: SalesTransformPolicy, use_approved_master: boolean,
+    expected_result_digest: string, created_by: string, source_note: string) {
+    let status = 201;
+    const detail = await this.request<TransformationDetail>('POST', '/ingest/transformations/stored-sales', {
+      body: { targets, policy, use_approved_master, expected_result_digest, created_by, source_note },
+      onStatus: (code) => { status = code; },
+    });
+    return { detail, reused: status === 200 };
   }
 
   // 변환 이력 저장 + 승인 전 배치 생성. 201 신규 / 200 재사용. 승인은 별도의 배치 승인으로만 일어난다.
@@ -327,6 +344,18 @@ class ApiClient {
     params.append('limit', String(limit));
     params.append('offset', String(offset));
     return this.request<Page<BatchSummary>>('GET', `/batches?${params}`);
+  }
+
+  async previewBusinessResolution(body: ResolutionCommand) {
+    return this.request<ResolutionPreview>('POST', '/batches/late-binding/preview', { body });
+  }
+
+  async applyBusinessResolution(command: ResolutionCommand, preview_digest: string) {
+    return this.request<ResolutionPreview>('POST', '/batches/late-binding/apply', { body: { ...command, preview_digest } });
+  }
+
+  async bulkRecheckBatches(targets: StoredBatch[]) {
+    return this.request<BatchDetail[]>('POST', '/batches/bulk-recheck', { body: { targets } });
   }
 
   async allBatches(): Promise<BatchSummary[]> {

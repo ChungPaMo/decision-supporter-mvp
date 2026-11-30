@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from sqlalchemy import Engine, insert, text
 
 from app.dataset_schema_v4 import SCOPE_INDEX
+from app.dataset_late_binding import BINDING_INDEX
 from app.models import WorkbookReferenceRecord
 from sqlalchemy.exc import DBAPIError, IntegrityError, InterfaceError, OperationalError
 
@@ -49,8 +50,16 @@ class SqlBatchTx:
         return [_rec(r) for r in rows], total
 
     def find_live_by_sha(self, sha256: str, entity: str) -> BatchRecord | None:
-        row = self.c.execute(text(f"SELECT {_COLS} FROM import_batch WHERE source_sha256 = :s AND entity = :e AND status <> 'REJECTED'"),
+        row = self.c.execute(text(f"""SELECT {_COLS} FROM import_batch WHERE source_sha256 = :s AND entity = :e
+            AND status <> 'REJECTED' AND NOT COALESCE(validation_result ? 'late_binding', false)"""),
                              {"s": sha256, "e": entity}).first()
+        return _rec(row) if row else None
+
+    def find_late_draft(self, sha256, entity, selection):
+        row = self.c.execute(text(f"""SELECT {_COLS} FROM import_batch WHERE source_sha256=:sha AND entity=:entity
+            AND status <> 'REJECTED' AND (validation_result ? 'late_binding')
+            AND validation_result->'table_selection'=CAST(:selection AS jsonb)"""),
+            {'sha': sha256, 'entity': entity, 'selection': json.dumps(selection)}).first()
         return _rec(row) if row else None
 
     def find_live_reference(self, sha256: str, selection: dict) -> BatchRecord | None:
@@ -87,11 +96,21 @@ class SqlBatchTx:
             {"id": rec.batch_id, "entity": rec.entity, "status": rec.status, "st": rec.source_type, "name": rec.source_name, "note": rec.source_note,
              "sha": rec.source_sha256, "by": rec.created_by, "du": rec.default_unit, "co": json.dumps(rec.column_overrides), "sheet": rec.sheet_filter,
              "err": rec.blocking_error_count, "warn": rec.warning_count, "dig": rec.result_digest, "vr": json.dumps(rec.validation_result)})
-        self.c.execute(text("INSERT INTO batch_source_file (batch_id, content, size_bytes) VALUES (:id, :c, :n)"),
-                       {"id": rec.batch_id, "c": content, "n": len(content)})
+        if 'late_binding' not in (rec.validation_result or {}):
+            self.c.execute(text("INSERT INTO batch_source_file (batch_id, content, size_bytes) VALUES (:id, :c, :n)"),
+                           {"id": rec.batch_id, "c": content, "n": len(content)})
 
     def get_file(self, batch_id: uuid.UUID) -> bytes:
-        row = self.c.execute(text("SELECT content FROM batch_source_file WHERE batch_id = :id"), {"id": batch_id}).first()
+        row = self.c.execute(text("""SELECT content FROM batch_source_file WHERE batch_id=:id
+            UNION ALL
+            SELECT f.content FROM import_batch AS draft
+            JOIN import_batch AS source ON source.batch_id::text=draft.validation_result->'late_binding'->>'source_batch_id'
+                AND source.status='APPROVED' AND source.entity='workbook_reference'
+                AND source.source_sha256=draft.source_sha256 AND source.dataset_id=draft.dataset_id
+                AND source.validation_result->'table_selection'=draft.validation_result->'table_selection'
+                AND source.result_digest=draft.validation_result->'late_binding'->>'source_result_digest'
+            JOIN batch_source_file AS f ON f.batch_id=source.batch_id WHERE draft.batch_id=:id
+            """), {"id": batch_id}).first()
         if row is None:
             raise RepositoryError("source file missing")
         return bytes(row[0])
@@ -280,7 +299,7 @@ class SqlBatchRepository:
                 schema = schema_for(self.dataset_id)
                 # LIKE INCLUDING INDEXES generates a different name for the cloned partial index.
                 index = "uq_batch_live_entity_sha" if schema == "public" else "import_batch_entity_source_sha256_idx"
-                if (diagnostics.schema_name, diagnostics.table_name) == (schema, "import_batch") and diagnostics.constraint_name in {index, SCOPE_INDEX}:
+                if (diagnostics.schema_name, diagnostics.table_name) == (schema, "import_batch") and diagnostics.constraint_name in {index, SCOPE_INDEX, BINDING_INDEX}:
                     raise DuplicateBatchError() from exc
             raise RepositoryError(type(original).__name__) from exc
         except (OperationalError, InterfaceError) as exc:

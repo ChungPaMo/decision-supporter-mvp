@@ -17,11 +17,11 @@ pushd backend
 popd
 ```
 
-원천 자료 등록에는 `0011`이 필요하다. `0010`인 기존 개발 DB는 백업·복구 검증 후 별도 적용한다. 최초 설치한 **빈 전용 DB**에서는 루트에서 다음을 실행한다.
+원천 자료 등록에는 `0011`, 저장 원천의 정식 초안 연결에는 `0012_workbook_late_binding`이 필요하다. 기존 개발 DB는 백업·복구 검증 후 적용한다. 최초 설치한 **빈 전용 DB**에서는 루트에서 다음을 실행한다.
 
 ```bat
 pushd backend
-..\.venv\Scripts\python.exe -m alembic upgrade 0011
+..\.venv\Scripts\python.exe -m alembic upgrade head
 popd
 ```
 
@@ -103,6 +103,8 @@ node tests\e2e\upload-workspace-browser.mjs
 ```
 
 `UPLOAD_E2E_SUPPORT_DIR`을 비우면 원본 200개만 검증하고 예측·계획 입력 부족을 확인한다. 버튼 순서와 기존 승인 데이터의 충돌 조건은 [사용자 조작 및 화면 기록](docs/E2E_SERVICE_DEMO.md)을 참고한다.
+
+고정 590건에서 업무 근거 연결까지 검증하려면 검증 전용 DB에 `0012_workbook_late_binding`을 적용하고 `UPLOAD_E2E_FROZEN_ONLY=1`과 `UPLOAD_E2E_LATE_BINDING=1`을 함께 설정한다. 이 검사는 받지 못한 업무 사실을 임의 입력하지 않고, 저장된 원본 두 표를 함께 재검증해 초안 보류와 정식 승인 차단을 확인한다.
 
 ## 최초 설치 시 한 번만
 

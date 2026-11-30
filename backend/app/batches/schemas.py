@@ -14,6 +14,7 @@ from app.contracts import BatchStatus, SourceType
 from app.errors import ErrorCode
 from app.ingest.pipeline import PreviewOut, ReferencePeriodOut
 from app.ingest.reference_profiles import ReferenceKind
+from contracts.interfaces.xlsx import XlsxTableSelection
 
 
 class Blocker(BaseModel):
@@ -32,6 +33,11 @@ class BatchSettings(BaseModel):
     default_unit: str | None = None
     column_overrides: dict[str, str] = {}
     sheet: str | None = None
+
+
+class StoredWorkbookScope(BaseModel):
+    kind: ReferenceKind
+    selection: XlsxTableSelection
 
 
 class BatchSummary(BaseModel):
@@ -56,6 +62,8 @@ class BatchSummary(BaseModel):
     rejected_by: str | None = None
     rejected_at: dt.datetime | None = None
     reject_reason: str | None = None
+    workbook_scope: StoredWorkbookScope | None = Field(default=None, exclude_if=lambda value: value is None)
+    formal_source_batch_id: uuid.UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class BatchDetail(BatchSummary):
@@ -82,11 +90,26 @@ class WorkbookReferenceItem(BaseModel):
     periods: list[ReferencePeriodOut]
 
 
+class CalculatedValue(BaseModel):
+    value: str
+    origin: Literal['CALCULATED_RULE'] = 'CALCULATED_RULE'
+    rule: str
+    source_fields: list[str]
+
+
+class WorkbookReferenceCalculatedItem(WorkbookReferenceItem):
+    calculated_values: dict[str, CalculatedValue]
+
+
 class WorkbookReferencePage(BaseModel):
     items: list[WorkbookReferenceItem]
     total: int
     limit: int
     offset: int
+
+
+class WorkbookReferenceCalculatedPage(WorkbookReferencePage):
+    items: list[WorkbookReferenceCalculatedItem]
 
 
 class RevalidateRequest(BaseModel):
@@ -207,7 +230,10 @@ class InventoryPage(BaseModel):
 
 
 def to_summary(b: BatchRecord) -> BatchSummary:
-    f = (b.validation_result or {}).get("file", {})
+    validation = b.validation_result or {}
+    f = validation.get("file", {})
+    kind = f.get('meta', {}).get('reference_kind')
+    scope = validation.get('table_selection')
     return BatchSummary(
         dataset_id=b.dataset_id, batch_id=b.batch_id, entity=b.entity, status=b.status, source_type=b.source_type, source_note=b.source_note,
         file=FileInfo(name=b.source_name, sha256=b.source_sha256, size_bytes=f.get("size_bytes"), format=f.get("format")),
@@ -216,7 +242,10 @@ def to_summary(b: BatchRecord) -> BatchSummary:
         blocking_error_count=b.blocking_error_count, warning_count=b.warning_count, result_digest=b.result_digest,
         approval_blockers=[Blocker(**x) for x in approval_blockers(b)],
         approved_by=b.approved_by, approved_at=b.approved_at, approved_record_count=b.approved_record_count,
-        rejected_by=b.rejected_by, rejected_at=b.rejected_at, reject_reason=b.reject_reason)
+        rejected_by=b.rejected_by, rejected_at=b.rejected_at, reject_reason=b.reject_reason,
+        workbook_scope=StoredWorkbookScope(kind=kind, selection=scope)
+        if b.entity == 'workbook_reference' and b.status == 'APPROVED' and kind and scope else None,
+        formal_source_batch_id=(validation.get('late_binding') or {}).get('source_batch_id'))
 
 
 def to_detail(b: BatchRecord) -> BatchDetail:

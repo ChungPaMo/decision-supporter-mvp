@@ -106,3 +106,7 @@ def provision_schema(c, dataset_id):
         "SELECT to_regclass('public.workbook_reference_record') IS NOT NULL"
     ).scalar_one():
         add_workbook_reference(c, dataset_id, indexes_exist=True)
+        from app.dataset_late_binding import add_late_binding, check_available
+
+        if check_available(c):
+            add_late_binding(c, dataset_id, copied=True)

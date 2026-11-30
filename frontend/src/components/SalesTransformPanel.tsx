@@ -5,6 +5,7 @@ import { useProductionStore } from '../store/productionStore';
 import { SalesColumnKey, SalesColumns, SalesTransformPolicy, TransformationDetail, TransformationSummary, TransformReply, XlsxTableSelection } from '../types/ingestion';
 import XlsxRangePicker, { columnLetter, describeSelection, isXlsx, rangeFailure } from './XlsxRangePicker';
 import { Notice, ROLE_CODE, errorMessage, qty } from './ui';
+import type { ResolutionTarget } from '../types/businessResolution';
 
 const COLUMN_FIELDS: Array<{ key: SalesColumnKey; label: string; hint: string }> = [
   { key: 'order_date', label: '주문일', hint: '출고일과 구분' },
@@ -80,7 +81,10 @@ interface SalesDraft {
 
 // 합성 판매 원장 → 월별 수요 변환. CHUNGPAMO_SYNTHETIC_SALES v1.0 (SYNTHETIC_ONLY) 정책만 지원한다.
 // preset: 화면이 미리 채워 주는 원장 파일(판매 자료 모으기 결과). 사람이 정책을 확인하고 미리보기를 눌러야 계산한다.
-export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, preset, initialRange, draftKey }: { canUseMaster: boolean; disabled: boolean; onBatch: (batchId: string) => void; preset?: File[]; initialRange?: XlsxTableSelection; draftKey?: string }) {
+export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, preset, initialRange, draftKey, storedTarget }: {
+  canUseMaster: boolean; disabled: boolean; onBatch: (batchId: string) => void;
+  preset?: File[]; initialRange?: XlsxTableSelection; draftKey?: string; storedTarget?: ResolutionTarget;
+}) {
   const datasetId = useProductionStore((state) => state.datasetId);
   const alive = useRef(true);
   const seq = useRef(0);
@@ -145,12 +149,14 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
   });
   const runPreview = () => guarded(async (ticket) => {
     setPreview(null); setSaved(null);
-    const reply = await apiClient.transformPreview(files, policy(), useMaster, ranges);
+    const reply = storedTarget ? await apiClient.previewStoredSales([storedTarget], policy(), useMaster)
+      : await apiClient.transformPreview(files, policy(), useMaster, ranges);
     if (alive.current && ticket === seq.current) setPreview(reply);
   });
   const save = () => guarded(async (ticket) => {
     if (!preview) return;
-    const result = await apiClient.createTransformation(files, policy(), useMaster, preview.result_digest, createdBy, sourceNote, ranges);
+    const result = storedTarget ? await apiClient.saveStoredSales([storedTarget], policy(), useMaster, preview.result_digest, createdBy, sourceNote)
+      : await apiClient.createTransformation(files, policy(), useMaster, preview.result_digest, createdBy, sourceNote, ranges);
     if (!alive.current || ticket !== seq.current) return;
     setSaved(result);
     await loadHistory();
@@ -166,7 +172,8 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
     <Notice tone="warn">표준 월별 수요 파일 등록과 판매 원장 변환 중 한 가지만 승인하세요. 둘 다 승인하면 같은 제품·월 중복으로 거부됩니다.</Notice>
 
     <fieldset className="stack" disabled={!restored || disabled || busy}><legend>1. 원본 파일 (1~8개, 선택한 순서대로 전송)</legend>
-      <label className="field file-field"><span>판매 원장 파일 (CSV/XLSX)</span><input type="file" accept=".csv,.xlsx" multiple
+      {storedTarget && <Notice tone="ok">저장된 원천을 사용합니다. 승인된 원본 표의 범위가 고정됩니다.</Notice>}
+      {!storedTarget && <label className="field file-field"><span>판매 원장 파일 (CSV/XLSX)</span><input type="file" accept=".csv,.xlsx" multiple
         onChange={(event) => {
           const selected = Array.from(event.target.files ?? []).sort((a, b) => a.name.localeCompare(b.name));
           setFiles(selected);
@@ -176,11 +183,11 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
           setConfirmed(false);
           setSourceNote('');
           invalidate();
-        }} /></label>
+        }} /></label>}
       {!!preset?.length && files === preset && <Notice tone="ok">{initialRange ? '선택한 원본과 표 범위를 가져왔습니다.' : `판매 자료 모으기에서 만든 원장 ${preset.length}개를 넣어 두었습니다.`} 아래에서 정책을 확인하고 변환 미리보기를 누르세요.</Notice>}
       {files.length > 0 && <p className="muted">선택한 파일 {files.length}개: {files.map((file) => file.name).join(', ')}</p>}
       {files.length > 8 && <Notice tone="bad">파일은 최대 8개입니다.</Notice>}
-      {files.slice(0, 8).map((file, index) => isXlsx(file) && <details key={`${file.name}-${file.size}-${file.lastModified}`} className="range-slot" open={!!ranges[String(index)]}>
+      {!storedTarget && files.slice(0, 8).map((file, index) => isXlsx(file) && <details key={`${file.name}-${file.size}-${file.lastModified}`} className="range-slot" open={!!ranges[String(index)]}>
         <summary>{index + 1}번 파일 {file.name} — {ranges[String(index)] ? '범위 적용됨' : '표 범위 선택 (선택 사항)'}</summary>
         <XlsxRangePicker file={file} value={ranges[String(index)] ?? null} disabled={!restored || disabled || busy} label={`${index + 1}번 파일 표 범위 선택`}
           onChange={(next) => { const copy = { ...ranges }; if (next) copy[String(index)] = next; else delete copy[String(index)]; setRanges(copy); setHeaderOptions([]); invalidate(); }} />
@@ -189,7 +196,7 @@ export default function SalesTransformPanel({ canUseMaster, disabled, onBatch, p
 
     <fieldset className="stack" disabled={!restored || disabled || busy || !files.length}><legend>2. 원장의 열 지정 (policy.columns)</legend>
       <p className="muted">월별 수요의 열 매핑(period, demand_qty)과 다른 설정입니다. 7개 의미에 원장의 열 이름을 각각 지정합니다.</p>
-      <div className="actions start"><button type="button" className="button" onClick={() => void readHeaders()}>첫 파일에서 열 이름 불러오기</button>
+      <div className="actions start">{!storedTarget && <button type="button" className="button" onClick={() => void readHeaders()}>첫 파일에서 열 이름 불러오기</button>}
         {headerOptions.length > 0 && <span className="muted">열 {headerOptions.length}개: {headerOptions.join(', ')}</span>}</div>
       <div className="sales-columns">{COLUMN_FIELDS.map((field) => <label className="field" key={field.key}><span>{field.label}{field.hint && <small> ({field.hint})</small>}</span>
         <input aria-label={`${field.label} 열`} list="sales-headers" value={columns[field.key]} onChange={(event) => { setColumns({ ...columns, [field.key]: event.target.value }); invalidate(); }} /></label>)}</div>

@@ -23,6 +23,24 @@ PERIOD_HEADER = re.compile(r'(?:WK\s*|WEEK\s*|PERIOD\s*)?\d{1,3}|(?:0?[1-9]|1[0-
 DECIMAL_TEXT = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]+)?|[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?)')
 MONTHS = {name: month for month, name in enumerate('jan feb mar apr may jun jul aug sep oct nov dec'.split(), 1)}
 SIGNED = {'net_change_qty', 'available_qty', 'remaining_hours', 'stock_qty'}
+
+
+def calculated_values(kind, values):
+    """Derive optional displays from the same row's hours without overwriting a source value."""
+    if kind == 'CAPACITY_LOAD':
+        field, inputs, code, operation = 'remaining_hours', ('available_hours', 'required_hours'), 'REMAINING_HOURS_V1', Decimal.__sub__
+    elif kind == 'CAPACITY_OPERATION':
+        field, inputs, code, operation = 'required_hours', ('setup_hours', 'run_hours'), 'OPERATION_HOURS_V1', Decimal.__add__
+    else:
+        return {}
+    if field in values or not all(key in values for key in inputs):
+        return {}
+    first, second = (Decimal(values[key]) for key in inputs)
+    calculated = operation(first, second)
+    if abs(calculated) >= 10**14:
+        return {}
+    return {field: {'value': format(calculated.normalize(), 'f') if calculated else '0',
+                    'origin': 'CALCULATED_RULE', 'rule': code, 'source_fields': list(inputs)}}
 METRICS = {
     'RCCP': {'capacityload', 'availcap', 'requiredhours', 'availablehours', 'loadratio', '요구능력', '필요시간', '부하율',
              'requiredcapacity', 'availablecapacity', '가용시간', '소요시간', '부하시간', '필요공수', '가용공수', '잔여능력',

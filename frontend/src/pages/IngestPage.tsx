@@ -5,12 +5,14 @@ import IngestAssistPanel, { NormalizedRows } from '../components/IngestAssistPan
 import MappingReviewList, { MAPPING_STATUS, MappingReviewCounts, MappingReviewEntry, MappingReviewStatus } from '../components/MappingReviewList';
 import '../styles/mapping-review.css';
 import SalesTransformPanel from '../components/SalesTransformPanel';
+import BusinessResolutionPanel, { ResolutionOption } from '../components/BusinessResolutionPanel';
 import XlsxRangePicker, { describeSelection, isXlsx } from '../components/XlsxRangePicker';
 import { apiClient, DocumentVerdict, sha256Hex } from '../services/api';
 import { useProductionStore } from '../store/productionStore';
 import { BatchDetail, BatchStatus, BatchSummary, Entity, ValidationResult } from '../types/api';
 import { DBMatchResult, MappingReply, ProfileReply, XlsxTableSelection } from '../types/ingestion';
 import { ReceiptPage } from '../types/modules';
+import type { ResolutionTarget } from '../types/businessResolution';
 
 const ACCEPT = /\.(xlsx|xlsm|csv)$/i;
 const DOCUMENT_BATCH_SIZE = 25;
@@ -56,7 +58,7 @@ interface Item {
   routeState?: 'unsupported' | 'transform';
   profile?: ProfileReply; defaultUnit?: string; refreshing?: boolean; editId?: string;
 }
-type SalesPreset = { files: File[]; key: number; range?: XlsxTableSelection };
+type SalesPreset = { files: File[]; key: number; range?: XlsxTableSelection; storedTarget?: ResolutionTarget };
 interface IngestDraft {
   items: Item[]; staged: File[]; documents: UploadDocument[];
   selected: string; reviewBatchId: string | null; overrides: Record<string, string>;
@@ -352,9 +354,9 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
     }, 220));
   }
 
-  function openSales(file: File, range?: XlsxTableSelection | null) {
+  function openSales(file: File, range?: XlsxTableSelection | null, stored?: ResolutionTarget) {
     setShowRegistration(true);
-    setPreset({ files: [file], key: Date.now(), range: range ?? undefined });
+    setPreset({ files: [file], key: Date.now(), range: range ?? undefined, storedTarget: stored });
     setSalesMounted(true);
     setSalesOpen(true);
     salesPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -497,10 +499,47 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
   const failedCount = documents.filter(document => document.error).length;
   const batch = current?.batch ?? null;
   const detail = isDetail(batch) ? batch : peek && peek.batch_id === batch?.batch_id ? peek : null;
+  const formalResolution = detail?.validation?.file?.meta?.formal_resolution;
   const holds = detail?.validation?.sheets.flatMap((sheet) => sheet.holds) ?? [];
   const issues = detail?.validation?.sheets.flatMap((sheet) => sheet.issues) ?? [];
   const reviewedRange = detail?.validation?.table_selection;
   const busyAny = running || sorting || processing || items.some(i => i.busy || i.refreshing);
+  function storedTarget(item: Item): ResolutionTarget | undefined {
+    if (!item.range) return;
+    const saved = items.find(source => source.slot === 'workbook_reference' && source.sha === item.sha &&
+      source.batch?.status === 'APPROVED' && sameRange(source.range, item.range ?? undefined))?.batch;
+    if (saved) return { source_batch_id: saved.batch_id, expected_version: saved.version,
+      expected_source_sha256: saved.file.sha256, selection: item.range };
+  }
+  const businessOptions = items.flatMap((item): ResolutionOption[] => {
+    if ((item.slot !== 'bom' && item.slot !== 'inventory') || mappingStatus(item) !== 'review') return [];
+    const target = storedTarget(item);
+    return target ? [{ id: item.id, name: item.file.name, entity: item.slot, target }] : [];
+  });
+  const sourceBatches = server.filter(batch => batch.workbook_scope);
+  for (const source of sourceBatches) {
+    const scope = source.workbook_scope!;
+    const entity = scope.kind === 'BOM_COMPONENT' ? 'bom' : scope.kind === 'STOCK_BALANCE' ? 'inventory' : null;
+    if (entity && !businessOptions.some(option => option.target.source_batch_id === source.batch_id) &&
+      !server.some(batch => batch.formal_source_batch_id === source.batch_id && batch.status === 'APPROVED')) {
+      businessOptions.push({ id: source.batch_id, name: source.file.name, entity,
+        target: { source_batch_id: source.batch_id, expected_version: source.version,
+          expected_source_sha256: source.file.sha256, selection: scope.selection } });
+    }
+  }
+  const pendingMasters = server.filter(batch => (batch.entity === 'product' || batch.entity === 'material') &&
+    batch.status !== 'APPROVED' && batch.status !== 'REJECTED').map(batch => ({
+      batch_id: batch.batch_id, expected_version: batch.version, expected_source_sha256: batch.file.sha256, name: batch.file.name,
+    }));
+  const groups = new Map<string, number>();
+  for (const item of items.filter(item => mappingStatus(item) === 'review')) {
+    const group = item.slot === 'bom' ? 'BOM 개정·효력과 기준 정보'
+      : item.slot === 'inventory' ? '재고 기준일·창고 범위'
+      : item.slot === 'monthly_demand' ? '수주·판매 확정 정보'
+      : item.slot === 'product' || item.slot === 'material' ? '품목 마스터'
+      : item.preview?.file?.meta?.reference_partial ? 'CRP 원본 일정 수정' : '기타 확인';
+    groups.set(group, (groups.get(group) ?? 0) + 1);
+  }
   const anyAction = rows.some((r) => (r.item && r.batch?.status !== 'APPROVED') || (r.batch && r.batch.status !== 'APPROVED'));
   // 예정 입고 줄을 보고 있을 때만 승인된 입고 원장을 읽는다.
   const receiptStatus = rows.find((r) => r.slot.key === 'scheduled_receipt')?.batch?.status;
@@ -587,6 +626,21 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
       </header>
       <div className="body mapping-body">
         <MappingReviewCounts entries={reviewEntries} />
+        {groups.size > 0 && <details>
+          <summary>남은 업무 확인 유형</summary>
+          <ul>{[...groups].map(([group, count]) => <li key={group}>{group} · {count}건</li>)}</ul>
+        </details>}
+        {(businessOptions.length > 0 || pendingMasters.length > 0) && <BusinessResolutionPanel key={datasetId}
+          options={businessOptions} masters={pendingMasters} actor={actor.trim()} disabled={busyAny}
+          onChanged={changed => {
+            setItems(list => list.map(item => {
+              const updated = changed.find(batch => item.slot === batch.entity && item.sha === batch.file.sha256 &&
+                sameRange(item.range, batch.validation?.table_selection) &&
+                (!item.batch || item.batch.batch_id === batch.batch_id || item.batch.status === 'REJECTED'));
+              return updated ? { ...item, batch: updated, preview: updated.validation ?? item.preview, error: '' } : item;
+            }));
+            void finish();
+          }} />}
         <div className="mapping-layout">
           <div className="mapping-list">
             <MappingReviewList entries={reviewEntries} selected={selected} category={mappingCategory} onlyIssues={mappingIssuesOnly}
@@ -597,6 +651,13 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
               <div className="mapping-editor-title"><div><h3>{reviewItem.file.name}</h3><p className="muted">{selectedEntry.category} · {selectedEntry.label} · {selectedEntry.span}</p></div>
                 <St tone={MAPPING_STATUS[selectedEntry.status].tone}>{MAPPING_STATUS[selectedEntry.status].label}</St></div>
               {reviewItem.error && <Notice tone="bad">{reviewItem.error}</Notice>}
+              {reviewItem.slot === 'workbook_reference' && reviewItem.batch?.status === 'APPROVED' &&
+                <Notice tone="ok">원천 데이터 저장 완료 · 생산계획 활용에는 정식 업무 배치 승인이 필요합니다.</Notice>}
+              {storedTarget(reviewItem) && selectedEntry.status === 'review' && reviewItem.slot !== 'workbook_reference' &&
+                <Notice tone="warn">원천 데이터 저장 완료 · 추가 업무 정보 확인 필요</Notice>}
+              {reviewItem.slot === 'monthly_demand' && storedTarget(reviewItem) &&
+                <button className="btn" type="button" disabled={busyAny}
+                  onClick={() => openSales(reviewItem.file, reviewItem.range, storedTarget(reviewItem))}>저장된 수주로 판매 검증 열기</button>}
               {selectedEntry.status === 'review' && draftItem?.id === reviewItem.id && selectedEntry.editable ? <>
                 {reviewItem.refreshing && <p role="status">변경한 내용을 확인하고 있습니다.</p>}
                 {isXlsx(draftItem.file) && <XlsxRangePicker key={draftItem.id} file={draftItem.file} value={draftItem.range}
@@ -664,6 +725,9 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
         </div>
       </div>
     </section>}
+    {!processing && !reviewEntries.length && (businessOptions.length > 0 || pendingMasters.length > 0) &&
+      <BusinessResolutionPanel key={datasetId} options={businessOptions} masters={pendingMasters} actor={actor.trim()} disabled={busyAny}
+        onChanged={() => { void finish(); }} />}
 
     <details className="panel intake-details" open={showRegistration} onToggle={event => setShowRegistration(event.currentTarget.open)}>
       <summary>등록·승인 내역과 추가 자료</summary>
@@ -714,7 +778,8 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
               {holds.slice(0, 8).map((hold, i) => <label className="field" key={`${hold.field}-${i}`}>{hold.message}
                 {hold.field ? <input list={`cand-${i}`} value={overrides[hold.field] ?? ''} onChange={(e) => setOverrides({ ...overrides, [hold.field]: e.target.value })} placeholder="원본의 열 이름 또는 열 문자 (예: B)" /> : null}
                 <datalist id={`cand-${i}`}>{hold.candidates.map((c) => <option key={c} value={c} />)}</datalist></label>)}
-              {holds.some((h) => h.field) ? <div className="actions"><button type="button" className="btn sm" onClick={() => void revalidate(current.item, batch!)}>다시 검증</button></div>
+              {formalResolution ? <Notice tone="warn">저장된 원천의 업무 정보 확인에서 근거를 편집하고 재검증하세요.</Notice>
+                : holds.some((h) => h.field) ? <div className="actions"><button type="button" className="btn sm" onClick={() => void revalidate(current.item, batch!)}>다시 검증</button></div>
                 : <Notice tone="warn">이 자료의 양식과 열 이름이 맞지 않습니다. 다른 종류의 파일을 올렸다면 반려하고 맞는 줄에 다시 넣으세요.</Notice>}</>}
             {issues.length > 0 && <div className="tablewrap scrollbox" style={{ maxHeight: 200 }}><table className="tbl"><thead><tr><th>위치</th><th>문제</th></tr></thead>
               <tbody>{issues.slice(0, 30).map((issue, i) => <tr key={i}><td className="small num nw">{issue.location?.cell_ref ?? (issue.location?.row ? `${issue.location.row}행` : '-')}</td><td className="small"><Tag tone={issue.severity === 'ERROR' ? 'bad' : 'warn'}>{issue.severity === 'ERROR' ? '오류' : '경고'}</Tag> {issue.message}</td></tr>)}</tbody></table></div>}
@@ -737,6 +802,9 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
                   <p className="small muted">전체 {ledger.total}건 중 {ledger.items.length}건. 발주별로 가장 최근 개정만 보여 줍니다.</p></>}
             </>}
             <div className="actions">
+              {formalResolution && batch?.status === 'APPROVED' && <St tone="ok">{current.slot.entity === 'bom' &&
+                !(detail?.validation?.sheets.some(sheet => sheet.records.some(row => row.is_active)))
+                ? '정식 승인 완료 · 비활성 BOM' : '생산계획 활용 가능'}</St>}
               {current.item && (!batch || batch.status === 'REJECTED') && <button type="button" className="btn" disabled={current.item.busy || running || needsConfirmation(current.item) || (current.item.rangeRequired && !current.item.range) || !noteOk || (!!current.item.range && !acceptsRange(current.slot.entity))} onClick={() => void register(current.item!).then(finish)}>{current.item.range ? '선택 범위 등록' : Object.keys(current.item.picks).length ? '고른 열로 등록' : '등록'}</button>}
               {batch?.status === 'READY_FOR_APPROVAL' && <button type="button" className="btn primary" disabled={busyAny || !actorOk} onClick={() => void approve(current.item, batch).then(finish)}><Icon name="check" />승인</button>}
               {current.item && batch?.status !== 'APPROVED' && <button type="button" className="btn" onClick={() => patch(current.item!.id, { slot: null, mapping: undefined, mappingOverrideKey: undefined, preview: undefined, previewStatus: undefined, confirmed: false, picks: {}, manual: true, batch: null })}>다른 종류로 옮기기</button>}
@@ -760,7 +828,7 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
       <button type="button" className="btn" aria-expanded={salesOpen} onClick={() => { setSalesMounted(true); setSalesOpen(!salesOpen); }}>{salesOpen ? '접기' : '열기'}</button></header>
       {salesMounted && <div className="body legacy" hidden={!salesOpen}><SalesTransformPanel
         key={`${datasetId}-${salesDraftId}-${preset?.key ?? 0}`}
-        draftKey={`${datasetId}:sales:${salesDraftId}:${preset?.key ?? 0}`} preset={preset?.files} initialRange={preset?.range} canUseMaster={masterReady} disabled={busyAny}
+        draftKey={`${datasetId}:sales:${salesDraftId}:${preset?.key ?? 0}`} preset={preset?.files} initialRange={preset?.range} storedTarget={preset?.storedTarget} canUseMaster={masterReady} disabled={busyAny}
         onBatch={(batchId) => { setShowRegistration(true); setSelected('monthly_demand'); setReviewBatchId(batchId); setOverrides({}); void finish(); }} /></div>}
     </section>
     </details>

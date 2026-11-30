@@ -642,6 +642,18 @@
           "file": {
             "$ref": "#/components/schemas/FileInfo"
           },
+          "formal_source_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formal Source Batch Id"
+          },
           "reject_reason": {
             "anyOf": [
               {
@@ -728,6 +740,16 @@
           "warning_count": {
             "title": "Warning Count",
             "type": "integer"
+          },
+          "workbook_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoredWorkbookScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -921,6 +943,18 @@
           "file": {
             "$ref": "#/components/schemas/FileInfo"
           },
+          "formal_source_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formal Source Batch Id"
+          },
           "reject_reason": {
             "anyOf": [
               {
@@ -996,6 +1030,16 @@
           "warning_count": {
             "title": "Warning Count",
             "type": "integer"
+          },
+          "workbook_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoredWorkbookScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1015,6 +1059,349 @@
           "approval_blockers"
         ],
         "title": "BatchSummary",
+        "type": "object"
+      },
+      "BindingApply": {
+        "additionalProperties": false,
+        "properties": {
+          "entity": {
+            "enum": [
+              "bom",
+              "inventory"
+            ],
+            "title": "Entity",
+            "type": "string"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "bom": "#/components/schemas/BomEvidence",
+                    "inventory": "#/components/schemas/StockEvidence"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BomEvidence"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StockEvidence"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Ref"
+          },
+          "organization_scope": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Scope"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "reviewed_by": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Reviewed By",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BindingTarget"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity",
+          "targets",
+          "reviewed_by",
+          "preview_digest"
+        ],
+        "title": "BindingApply",
+        "type": "object"
+      },
+      "BindingItem": {
+        "additionalProperties": false,
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Id"
+          },
+          "draft_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Version"
+          },
+          "formal_status": {
+            "enum": [
+              "NEEDS_BUSINESS_EVIDENCE",
+              "READY_FOR_APPROVAL",
+              "PLANNING_APPROVED",
+              "APPROVED_INACTIVE"
+            ],
+            "title": "Formal Status",
+            "type": "string"
+          },
+          "projected_records": {
+            "default": 0,
+            "title": "Projected Records",
+            "type": "integer"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/XlsxTableSelection"
+          },
+          "source_batch_id": {
+            "format": "uuid",
+            "title": "Source Batch Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "source_status": {
+            "const": "SOURCE_STORED",
+            "title": "Source Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_batch_id",
+          "source_name",
+          "source_status",
+          "selection",
+          "formal_status",
+          "blockers"
+        ],
+        "title": "BindingItem",
+        "type": "object"
+      },
+      "BindingPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_origin": {
+            "anyOf": [
+              {
+                "const": "USER_ATTESTED",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Origin"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BindingItem"
+            },
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "preview_digest",
+          "targets"
+        ],
+        "title": "BindingPreview",
+        "type": "object"
+      },
+      "BindingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "entity": {
+            "enum": [
+              "bom",
+              "inventory"
+            ],
+            "title": "Entity",
+            "type": "string"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "bom": "#/components/schemas/BomEvidence",
+                    "inventory": "#/components/schemas/StockEvidence"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BomEvidence"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StockEvidence"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Ref"
+          },
+          "organization_scope": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Scope"
+          },
+          "reviewed_by": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Reviewed By",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BindingTarget"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity",
+          "targets",
+          "reviewed_by"
+        ],
+        "title": "BindingRequest",
+        "type": "object"
+      },
+      "BindingTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "bom_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BomScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_draft_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Draft Version"
+          },
+          "expected_source_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Source Sha256",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/XlsxTableSelection"
+          },
+          "source_batch_id": {
+            "format": "uuid",
+            "title": "Source Batch Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_batch_id",
+          "expected_version",
+          "expected_source_sha256",
+          "selection"
+        ],
+        "title": "BindingTarget",
         "type": "object"
       },
       "Blocker": {
@@ -1725,6 +2112,97 @@
         "title": "Body_xlsx_layout_ingest_xlsx_layout_post",
         "type": "object"
       },
+      "BomEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "base_qty": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Base Qty"
+          },
+          "base_unit": {
+            "enum": [
+              "EA",
+              "kg",
+              "g",
+              "t",
+              "h",
+              "min"
+            ],
+            "title": "Base Unit",
+            "type": "string"
+          },
+          "bom_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bom Id",
+            "type": "string"
+          },
+          "bom_version": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bom Version",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "bom",
+            "title": "Kind",
+            "type": "string"
+          },
+          "product_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "release_status": {
+            "const": "APPROVED",
+            "title": "Release Status",
+            "type": "string"
+          },
+          "valid_from": {
+            "format": "date",
+            "title": "Valid From",
+            "type": "string"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          }
+        },
+        "required": [
+          "kind",
+          "product_id",
+          "bom_id",
+          "bom_version",
+          "valid_from",
+          "release_status",
+          "is_active",
+          "base_qty",
+          "base_unit"
+        ],
+        "title": "BomEvidence",
+        "type": "object"
+      },
       "BomFact": {
         "additionalProperties": false,
         "properties": {
@@ -2122,6 +2600,80 @@
           "offset"
         ],
         "title": "BomPage",
+        "type": "object"
+      },
+      "BomScope": {
+        "additionalProperties": false,
+        "properties": {
+          "bom_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Bom Id",
+            "type": "string"
+          },
+          "product_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "bom_id"
+        ],
+        "title": "BomScope",
+        "type": "object"
+      },
+      "BulkRecheck": {
+        "additionalProperties": false,
+        "properties": {
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedBatch"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "targets"
+        ],
+        "title": "BulkRecheck",
+        "type": "object"
+      },
+      "CalculatedValue": {
+        "properties": {
+          "origin": {
+            "const": "CALCULATED_RULE",
+            "default": "CALCULATED_RULE",
+            "title": "Origin",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "source_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Fields",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "rule",
+          "source_fields"
+        ],
+        "title": "CalculatedValue",
         "type": "object"
       },
       "CapacityRecordOut": {
@@ -2942,6 +3494,33 @@
           "unresolved_reasons"
         ],
         "title": "ColumnSuggestion",
+        "type": "object"
+      },
+      "ConfirmedBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "expected_source_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Source Sha256",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "expected_version",
+          "expected_source_sha256"
+        ],
+        "title": "ConfirmedBatch",
         "type": "object"
       },
       "ConstraintEvaluation": {
@@ -10071,6 +10650,167 @@
         "title": "SourceType",
         "type": "string"
       },
+      "StockEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "allocation_column": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Allocation Column",
+            "type": "string"
+          },
+          "as_of_date": {
+            "format": "date",
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "inventory",
+            "title": "Kind",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "EA",
+                  "kg",
+                  "g",
+                  "t",
+                  "h",
+                  "min"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "warehouse_scope": {
+            "const": "COMPANY_TOTAL",
+            "title": "Warehouse Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "as_of_date",
+          "warehouse_scope",
+          "allocation_column"
+        ],
+        "title": "StockEvidence",
+        "type": "object"
+      },
+      "StoredSalesApply": {
+        "additionalProperties": false,
+        "properties": {
+          "created_by": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Created By",
+            "type": "string"
+          },
+          "expected_result_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Result Digest",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/SalesTransformPolicy"
+          },
+          "source_note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Source Note",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BindingTarget"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "use_approved_master": {
+            "default": true,
+            "title": "Use Approved Master",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "targets",
+          "policy",
+          "expected_result_digest",
+          "source_note",
+          "created_by"
+        ],
+        "title": "StoredSalesApply",
+        "type": "object"
+      },
+      "StoredSalesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/SalesTransformPolicy"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BindingTarget"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "use_approved_master": {
+            "default": true,
+            "title": "Use Approved Master",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "targets",
+          "policy"
+        ],
+        "title": "StoredSalesRequest",
+        "type": "object"
+      },
+      "StoredWorkbookScope": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "BOM_COMPONENT",
+              "PRODUCTION_SCHEDULE",
+              "MATERIAL_PLAN",
+              "MATERIAL_EVENT",
+              "CAPACITY_LOAD",
+              "RESOURCE_REQUIREMENT",
+              "CAPACITY_OPERATION",
+              "PRODUCTION_CONFIRMATION",
+              "PRODUCTION_SUMMARY",
+              "EQUIPMENT_EFFICIENCY",
+              "SALES_ORDER",
+              "PURCHASE_ORDER",
+              "STOCK_BALANCE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/XlsxTableSelection"
+          }
+        },
+        "required": [
+          "kind",
+          "selection"
+        ],
+        "title": "StoredWorkbookScope",
+        "type": "object"
+      },
       "SyntheticDemandRow": {
         "additionalProperties": false,
         "properties": {
@@ -10822,6 +11562,125 @@
         "title": "ValueExample",
         "type": "object"
       },
+      "WorkbookReferenceCalculatedItem": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "calculated_values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CalculatedValue"
+            },
+            "title": "Calculated Values",
+            "type": "object"
+          },
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "document_kind": {
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ReferencePeriodOut"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "reference_kind": {
+            "enum": [
+              "BOM_COMPONENT",
+              "PRODUCTION_SCHEDULE",
+              "MATERIAL_PLAN",
+              "MATERIAL_EVENT",
+              "CAPACITY_LOAD",
+              "RESOURCE_REQUIREMENT",
+              "CAPACITY_OPERATION",
+              "PRODUCTION_CONFIRMATION",
+              "PRODUCTION_SUMMARY",
+              "EQUIPMENT_EFFICIENCY",
+              "SALES_ORDER",
+              "PURCHASE_ORDER",
+              "STOCK_BALANCE"
+            ],
+            "title": "Reference Kind",
+            "type": "string"
+          },
+          "source_row": {
+            "title": "Source Row",
+            "type": "integer"
+          },
+          "source_row_sha256": {
+            "title": "Source Row Sha256",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "source_sheet": {
+            "title": "Source Sheet",
+            "type": "string"
+          },
+          "values_json": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values Json",
+            "type": "object"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "batch_id",
+          "document_kind",
+          "reference_kind",
+          "source_sheet",
+          "source_row",
+          "source_sha256",
+          "source_row_sha256",
+          "values_json",
+          "periods",
+          "calculated_values"
+        ],
+        "title": "WorkbookReferenceCalculatedItem",
+        "type": "object"
+      },
+      "WorkbookReferenceCalculatedPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkbookReferenceCalculatedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "WorkbookReferenceCalculatedPage",
+        "type": "object"
+      },
       "WorkbookReferenceItem": {
         "properties": {
           "batch_id": {
@@ -11511,6 +12370,385 @@
         ]
       }
     },
+    "/batches/bulk-recheck": {
+      "post": {
+        "operationId": "recheck_bindings_batches_bulk_recheck_post",
+        "parameters": [
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkRecheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BatchDetail"
+                  },
+                  "title": "Response Recheck Bindings Batches Bulk Recheck Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Revalidate the displayed versions of pending product/material batches in one transaction",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/batches/late-binding/apply": {
+      "post": {
+        "operationId": "apply_binding_batches_late_binding_apply_post",
+        "parameters": [
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BindingPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Confirm an unchanged formal validation plan without approving",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/batches/late-binding/preview": {
+      "post": {
+        "operationId": "preview_binding_batches_late_binding_preview_post",
+        "parameters": [
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BindingPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Preview formal validation using an exact stored workbook range",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
     "/batches/{batch_id}": {
       "get": {
         "operationId": "get_batch_batches__batch_id__get",
@@ -12036,6 +13274,154 @@
           }
         },
         "summary": "열 지정·기본 단위 변경 후 재검증 (원본은 불변)",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/batches/{batch_id}/workbook-calculations": {
+      "get": {
+        "operationId": "workbook_calculations_batches__batch_id__workbook_calculations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkbookReferenceCalculatedPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Read optional work-hour calculations with immutable original values",
         "tags": [
           "batches"
         ]
@@ -15199,6 +16585,266 @@
           }
         },
         "summary": "Explicitly preserve source evidence and create an unapproved monthly-demand batch atomically",
+        "tags": [
+          "ingest-history"
+        ]
+      }
+    },
+    "/ingest/transformations/stored-sales": {
+      "post": {
+        "operationId": "save_stored_sales_ingest_transformations_stored_sales_post",
+        "parameters": [
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoredSalesApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransformationDetail"
+                }
+              }
+            },
+            "description": "Reuse the existing transformation"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransformationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Stage the confirmed transformation without approving demand",
+        "tags": [
+          "ingest-history"
+        ]
+      }
+    },
+    "/ingest/transformations/stored-sales/preview": {
+      "post": {
+        "operationId": "preview_stored_sales_ingest_transformations_stored_sales_preview_post",
+        "parameters": [
+          {
+            "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "default": "TISSUE-LEGACY",
+              "description": "Data scope only, not an authorization grant. Omitted = TISSUE-LEGACY, never all.",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoredSalesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransformReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "오류 (detail.code 참고)"
+          }
+        },
+        "summary": "Preview an explicit sales policy on immutable stored source ranges",
         "tags": [
           "ingest-history"
         ]

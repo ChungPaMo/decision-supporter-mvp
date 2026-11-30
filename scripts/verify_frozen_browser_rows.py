@@ -11,6 +11,7 @@ from sqlalchemy.engine import make_url
 from app.config import get_settings
 from app.datasets import get_dataset_engine
 from app.db import get_engine
+from app.ingest.workbook_reference import calculated_values
 from build_workbook_db_gold import encode, load_fixture
 
 
@@ -22,10 +23,12 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('gold','browser','output'):
         parser.add_argument(name,type=Path)
+    parser.add_argument('--with-late-binding', action='store_true')
     args=parser.parse_args()
     cfg=get_settings()
     url=make_url(cfg.database_url)
-    scope=load_fixture(args.browser)['dataset_id']
+    browser=load_fixture(args.browser)
+    scope=browser['dataset_id']
     if url.host!='127.0.0.1' or url.database!='mapping_gold_e2e' or url.port in (None,5432,55433) or not re.fullmatch(r'UPLOAD-[A-F0-9]{32}',scope):
         parser.error('A disposable mapping_gold_e2e database and an Edge-created upload scope are required.')
     with get_engine().connect() as c:
@@ -36,6 +39,7 @@ def main():
             for row in candidate['rows'] if candidate['target_table']=='workbook_reference_record'}
     assert len(wanted)==7444
     seen=set()
+    calculations = 0
     with get_dataset_engine(scope).connect() as db:
         totals=Counter(dict(db.execute(text('SELECT entity,count(*) FROM import_batch WHERE status=\'APPROVED\' GROUP BY entity')).all()))
         assert totals=={'workbook_reference':385}
@@ -47,8 +51,22 @@ def main():
             assert row['area']['source_sha256']==row['source_sha256'] and row['area']['sheet']==row['source_sheet']
             assert key not in seen and wanted[key]==(row['document_kind'],row['reference_kind'],row['values_json'],row['periods'])
             seen.add(key)
+            calculations += len(calculated_values(row['reference_kind'], row['values_json']))
+        if args.with_late_binding:
+            linked = db.execute(text("""SELECT d.status, d.source_sha256=s.source_sha256 AS same_sha,
+                s.status AS source_status, d.validation_result->'table_selection'=s.validation_result->'table_selection' AS same_range,
+                f.batch_id AS copied_blob, original.batch_id AS original_blob
+                FROM import_batch d JOIN import_batch s ON s.batch_id::text=d.validation_result->'late_binding'->>'source_batch_id'
+                JOIN batch_source_file original ON original.batch_id=s.batch_id
+                LEFT JOIN batch_source_file f ON f.batch_id=d.batch_id""")).mappings().all()
+            assert len(linked) == browser['late_binding_drafts'] == 2
+            assert all(r['status']=='MAPPING_HOLD' and r['same_sha'] and r['same_range'] and r['copied_blob'] is None
+                       and r['original_blob'] and r['source_status']=='APPROVED' for r in linked)
+            assert calculations == 556
     assert seen==wanted.keys()
     report={'expected_rows':len(wanted),'actual_exact_rows':len(seen),'approved':dict(totals),'precision':1.0,'recall':1.0}
+    if args.with_late_binding:
+        report.update(formal_drafts=len(linked), duplicate_original_blobs=0, optional_calculations=calculations)
     with args.output.open('x',encoding='utf8') as out:
         json.dump(report,out,indent=2)
     print(report,flush=True)

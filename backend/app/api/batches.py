@@ -21,9 +21,10 @@ from pydantic import ValidationError
 
 from app.batches.schemas import (
     ApproveRequest, BatchDetail, BatchPage, BomPage, DemandPage, InventoryPage, MaterialPage, ProductPage, RejectRequest, RevalidateRequest, WorkbookReferencePage,
-    to_bom_item, to_demand_item, to_detail, to_inventory_item, to_material_item, to_product_item, to_summary,
+    WorkbookReferenceCalculatedPage, to_bom_item, to_demand_item, to_detail, to_inventory_item, to_material_item, to_product_item, to_summary,
 )
 from app.batches.service import BatchService
+from app.batches.late_binding_contract import BindingApply, BindingPreview, BindingRequest, BulkRecheck
 from app.config import get_settings
 from app.contracts import BatchStatus
 from app.errors import ERROR_RESPONSES, ApiError, ErrorCode
@@ -92,6 +93,30 @@ def list_batches(svc: Service, status: BatchStatus | None = None, limit: int = Q
     return BatchPage(items=[to_summary(b) for b in items], total=total, limit=limit, offset=offset)
 
 
+@router.post('/batches/late-binding/preview', response_model=BindingPreview,
+             summary='Preview formal validation using an exact stored workbook range')
+def preview_binding(svc: Service, body: BindingRequest) -> BindingPreview:
+    from app.batches.late_binding import late_binding
+
+    return late_binding(svc, body)
+
+
+@router.post('/batches/late-binding/apply', response_model=BindingPreview,
+             summary='Confirm an unchanged formal validation plan without approving')
+def apply_binding(svc: Service, body: BindingApply) -> BindingPreview:
+    from app.batches.late_binding import late_binding
+
+    return late_binding(svc, body)
+
+
+@router.post('/batches/bulk-recheck', response_model=list[BatchDetail],
+             summary='Revalidate the displayed versions of pending product/material batches in one transaction')
+def recheck_bindings(svc: Service, body: BulkRecheck) -> list[BatchDetail]:
+    from app.batches.late_binding import bulk_recheck
+
+    return [to_detail(rec) for rec in bulk_recheck(svc, body)]
+
+
 @router.get("/batches/{batch_id}", response_model=BatchDetail, summary="배치 상태·검증 결과 조회")
 def get_batch(batch_id: uuid.UUID, svc: Service) -> BatchDetail:
     return to_detail(svc.get_batch(batch_id))
@@ -106,6 +131,18 @@ def list_workbook_records(batch_id: uuid.UUID, svc: Service, limit: int = Query(
         raise ApiError(404, ErrorCode.BATCH_NOT_FOUND, "원천 업무 자료 배치를 찾을 수 없습니다.")
     rows, total = svc.list_workbook_references(batch_id, limit, offset) if batch.status == BatchStatus.APPROVED else ([], 0)
     return WorkbookReferencePage(items=rows, total=total, limit=limit, offset=offset)
+
+
+@router.get('/batches/{batch_id}/workbook-calculations', response_model=WorkbookReferenceCalculatedPage,
+            summary='Read optional work-hour calculations with immutable original values')
+def workbook_calculations(batch_id: uuid.UUID, svc: Service, limit: int = Query(100, ge=1, le=1000),
+                          offset: int = Query(0, ge=0)):
+    from app.ingest.workbook_reference import calculated_values
+
+    page = list_workbook_records(batch_id, svc, limit, offset)
+    rows = [{**item.model_dump(), 'calculated_values': calculated_values(item.reference_kind, item.values_json)}
+            for item in page.items]
+    return WorkbookReferenceCalculatedPage(items=rows, total=page.total, limit=page.limit, offset=page.offset)
 
 
 @router.post("/batches/{batch_id}/revalidate", response_model=BatchDetail, summary="열 지정·기본 단위 변경 후 재검증 (원본은 불변)")

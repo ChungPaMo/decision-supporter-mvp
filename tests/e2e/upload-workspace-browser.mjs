@@ -7,6 +7,7 @@ import { runSupport, uploadSupport } from './upload-workspace-support.mjs';
 const {chromium, expect} = createRequire(path.resolve('frontend/package.json'))('@playwright/test');
 const {UPLOAD_E2E_WEB: web, UPLOAD_E2E_API: api, UPLOAD_E2E_SCREENSHOTS: captures, UPLOAD_E2E_SUPPORT_DIR: support} = process.env;
 const frozenOnly = process.env.UPLOAD_E2E_FROZEN_ONLY === '1';
+const verifyLateBinding = frozenOnly && process.env.UPLOAD_E2E_LATE_BINDING === '1';
 if (frozenOnly) assert.ok(!support, 'The frozen regression uses exactly the original 200 uploads');
 for (const address of [web, api]) assert.match(address ?? '', /^http:\/\/127\.0\.0\.1:\d+$/);
 const inbox = 'modules/file_classifier/samples/inbox';
@@ -207,6 +208,59 @@ try {
   assert.ok(saved.items.every(row=>!partial.excluded_rows.includes(row.source_row)
     && row.values_json.date<=row.values_json.end_date));
   console.log('Verified CRP subset:',partial.accepted_rows,partial.excluded_rows.length);
+  let formalDrafts = [], crossScopePayload;
+  if (verifyLateBinding) {
+    const changes = [];
+    page.on('request', request => {
+      if (request.method() === 'POST') changes.push(new URL(request.url()).pathname);
+    });
+    await page.getByText('저장된 원천의 업무 정보 확인',{exact:true}).click();
+    const resolution = page.locator('details.intake-details').filter({has:page.getByText('저장된 원천의 업무 정보 확인',{exact:true})});
+    await resolution.getByLabel('공통 확인 유형').selectOption('bom');
+    const options = resolution.locator('input[type=checkbox]').filter({visible:true});
+    await options.nth(0).check();
+    await options.nth(1).check();
+    await resolution.getByRole('button',{name:'적용 범위 미리보기'}).click();
+    await expect(resolution.getByText('원천 데이터 저장 완료',{exact:true})).toHaveCount(2);
+    await expect(resolution.getByText(/추가 업무 정보 확인 필요 ·/)).toHaveCount(2);
+    await shot('17-stored-source-bulk-preview',resolution);
+    const appliedResponse = page.waitForResponse(response => response.url().includes('/batches/late-binding/apply'));
+    page.once('dialog', dialog => dialog.accept());
+    await resolution.getByRole('button',{name:'확인 후 초안 재검증'}).click();
+    const applied = await appliedResponse;
+    assert.equal(applied.status(),200, await applied.text());
+    formalDrafts = (await applied.json()).targets;
+    await expect(resolution.getByText('2개 정식 초안 재검증 완료 · 승인 가능 0개',{exact:true})).toBeVisible();
+    assert.ok(formalDrafts.every(row=>row.draft_id && row.draft_version===1 && row.formal_status==='NEEDS_BUSINESS_EVIDENCE'));
+    const evidence = await read('/batches/'+formalDrafts[0].draft_id);
+    assert.equal(evidence.validation.file.meta.formal_resolution.source_batch_id,formalDrafts[0].source_batch_id);
+    const originalBatch = await read('/batches/'+formalDrafts[0].source_batch_id);
+    crossScopePayload = {entity:'bom', reviewed_by:'TEST-REVIEWER', targets:[{
+      source_batch_id:originalBatch.batch_id, expected_version:originalBatch.version,
+      expected_source_sha256:originalBatch.file.sha256, selection:originalBatch.workbook_scope.selection,
+    }]};
+    const approval = await page.request.post(api+'/batches/'+formalDrafts[0].draft_id+'/approve?dataset_id='+scope,{
+      data:{approved_by:'TEST-REVIEWER',expected_result_digest:evidence.result_digest,expected_source_sha256:evidence.file.sha256},
+    });
+    assert.equal(approval.status(),409);
+    const sales = approved.find(batch=>batch.workbook_scope?.kind==='SALES_ORDER');
+    assert.ok(sales);
+    const salesPreview = await page.request.post(api+'/ingest/transformations/stored-sales/preview?dataset_id='+scope,{
+      data:{targets:[{source_batch_id:sales.batch_id,expected_version:sales.version,
+        expected_source_sha256:sales.file.sha256,selection:sales.workbook_scope.selection}],
+        policy:{dataset_id:scope,user_confirmed:true,
+          columns:{order_date:'수주일자',product_id:'품번',quantity:'수량',unit:'단위',
+            status:'거래상태',order_id:'수주번호',line_id:'행번호'}},use_approved_master:false},
+    });
+    assert.equal(salesPreview.status(),422, await salesPreview.text());
+    assert.equal((await salesPreview.json()).detail.code,'TRANSFORM_MAPPING_HOLD');
+    assert.equal((await read('/demand/monthly')).total,0);
+    const calculation = await read('/batches/'+partialBatch.batch_id+'/workbook-calculations');
+    assert.equal(calculation.total,saved.total);
+    assert.ok(calculation.items.every(row=>Object.keys(row.calculated_values).every(key=>!(key in row.values_json))));
+    assert.deepEqual(changes.filter(p=>p.startsWith('/ingest/db-match') || p==='/batches'),[]);
+    assert.equal((await read('/boms')).total,0);
+  }
   console.log('Rechecks:',rechecks);
   console.log('Approved batch sample:', approved.slice(0,8).map(batch=>[batch.file.name,batch.entity,batch.approved_record_count]),
     'Totals:', {batches:batches.length,products:products.total, referenceBatches:approved.filter(b=>b.entity==='workbook_reference').length});
@@ -223,6 +277,8 @@ try {
   assert.deepEqual(emptyReadiness.example_links,[]);
   assert.equal((await page.request.get(api+'/batches/'+approved[0].batch_id+'?dataset_id='+otherScope)).status(),404);
   assert.equal((await page.request.get(api+'/batches/'+reference.batch_id+'/workbook-records?dataset_id='+otherScope)).status(),404);
+  if (crossScopePayload) assert.equal((await page.request.post(api+'/batches/late-binding/preview?dataset_id='+otherScope,
+    { data: crossScopePayload })).status(),404);
   await other.close();
 
   await page.goto(web+'/#forecast');
@@ -246,7 +302,9 @@ try {
   if (frozenOnly && captures) {
     await fs.writeFile(path.join(captures,'result.json'),JSON.stringify({dataset_id:scope,input_files:files.length,candidates:590,initial:statusTotals,
       manual_column_edits:1,automatic_approved:approved.length,source_rows:coverage.sourceRows,
-      input_demand_rows:readiness.approved_demand_rows,forecast_can_run:false,plan_can_run:false},null,2));
+      input_demand_rows:readiness.approved_demand_rows,forecast_can_run:false,plan_can_run:false,
+      late_binding_drafts:formalDrafts.length, late_binding_resolved:formalDrafts.filter(row=>row.formal_status==='READY_FOR_APPROVAL').length,
+      late_binding_user_actions:verifyLateBinding ? {target_selections:2,previews:1,positive_confirmations:1} : undefined},null,2));
   }
 } catch (error) {
   if (captures) {

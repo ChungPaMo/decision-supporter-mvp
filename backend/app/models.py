@@ -81,9 +81,11 @@ class ImportBatch(Base):
                         "'routing', 'scheduled_receipt', 'workbook_reference')", name="ck_batch_entity"),
         # 같은 entity 에 같은 원본이 살아있는(반려되지 않은) 배치로 있으면 재업로드를 막는다. 반려 후 재업로드는 허용.
         Index("uq_batch_live_entity_sha", "entity", "source_sha256", unique=True,
-              postgresql_where=text("status <> 'REJECTED' AND entity <> 'workbook_reference'")),
+              postgresql_where=text("status <> 'REJECTED' AND entity <> 'workbook_reference' AND NOT COALESCE(validation_result ? 'late_binding', false)")),
         Index("uq_workbook_reference_scope", "source_sha256", text("(validation_result->'table_selection')"),
               unique=True, postgresql_where=text("status <> 'REJECTED' AND entity = 'workbook_reference'")),
+        Index("uq_workbook_late_binding_scope", "entity", "source_sha256", text("(validation_result->'table_selection')"),
+              unique=True, postgresql_where=text("status <> 'REJECTED' AND (validation_result ? 'late_binding')")),
     )
 
 

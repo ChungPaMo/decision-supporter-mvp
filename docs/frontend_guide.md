@@ -261,3 +261,15 @@ CORS_ALLOW_ORIGINS=http://localhost:5173
 ### 예측·계획 입력 준비 상태
 
 GET /planning-inputs/readiness는 현재 작업의 승인 월수요, 실행 가능한 저장 예측과 승인 계획 입력 건수, 부족 항목을 읽는다. 원천 업무 자료는 승인 마스터의 정확한 품목·자원 코드에 연결하고, 같은 단위가 직접 확인된 경우를 따로 집계한다. 원천 행과 승인 마스터 배치를 잇는 예시 출처를 최대 20개 반환한다. 화면의 기존 예측·계획 요청과 What-if 저장 계약은 동일하다.
+
+## 저장된 원천의 정식 검증
+
+- `POST /batches/late-binding/preview`는 저장 원천의 배치 ID·버전·SHA·표 범위와 선택 업무 근거에 대해 영향 범위·정식 검증 상태·지문을 돌려준다.
+- `POST /batches/late-binding/apply`는 같은 요청과 미리보기 지문을 받아 정식 초안을 트랜잭션으로 재검증한다. 결과가 승인 가능 상태면 기존 승인 요청에서 별도로 확정한다.
+- `POST /batches/bulk-recheck`는 선택한 미확정 제품·자재 배치의 저장 매핑을 그대로 재검증한다. 각 배치의 버전과 SHA를 전달한다.
+- `GET /batches/{batch_id}/workbook-calculations`는 원본 값과 계산 가능한 공수·잔여능력을 별도 필드로 읽는다.
+- `POST /ingest/transformations/stored-sales/preview`는 저장된 합성 수주 표와 기존 판매 정책으로 수요 변환을 검증한다.
+- `POST /ingest/transformations/stored-sales`는 확인한 결과 지문으로 기존 변환 이력과 승인 전 수요 배치를 생성한다.
+- `GET /batches`의 `workbook_scope`가 저장 원천의 표 범위와 종류를, `formal_source_batch_id`가 정식 초안의 원천 배치 ID를 표시한다.
+
+[업무 근거 연결 계약 및 실행 결과](WORKBOOK_LATE_BINDING_20261130.md)

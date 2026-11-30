@@ -17,6 +17,8 @@ export type CoreEntity = 'product' | 'material' | 'bom' | 'inventory' | 'monthly
 export type Entity = CoreEntity | 'capacity' | 'routing' | 'scheduled_receipt' | 'workbook_reference';
 
 export interface BatchSummary {
+  workbook_scope?: { kind: string; selection: XlsxTableSelection };
+  formal_source_batch_id?: string;
   batch_id: string;
   entity: Entity;
   status: BatchStatus;
@@ -51,7 +53,9 @@ export interface Page<T> {
 }
 
 export interface ValidationResult {
-  file?: { meta?: { reference_partial?: { accepted_rows: number; excluded_rows: number[] }; reference_columns?: { col: number; label: string }[]; conversion?: { workflow: string; source_rows: number; selected_rows: number;
+  file?: { meta?: { reference_partial?: { accepted_rows: number; excluded_rows: number[] }; reference_columns?: { col: number; label: string }[];
+    formal_resolution?: { source_batch_id: string; evidence_origin: 'USER_ATTESTED' | null; evidence?: { is_active?: boolean } | null };
+    conversion?: { workflow: string; source_rows: number; selected_rows: number;
     groups: Record<string, number>; examples: Record<string, string | number | null>[] } } };
   entity: Entity;
   status: BatchStatus;
