@@ -1,5 +1,5 @@
 """Bounded XLSX inspection and opt-in parsing of a single original table."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import hashlib
 import io
 import os
@@ -165,8 +165,45 @@ def inspect_xlsx(filename: str, data: bytes, sheet_name: str | None,
                                        'merges_truncated': len(merged) > 200})
 
 
+class SelectedWorkbook:
+    """Reuse the verified structure and cached-value reader within one upload."""
+
+    def __init__(self, filename, data, stack):
+        self.name, self.sha = xlsx_identity(filename, data)
+        self.data, self.stack = data, stack
+        self._layout = self._cached = None
+
+    @property
+    def layout(self):
+        if self._layout is None:
+            self._layout = self.stack.enter_context(workbook_layout(self.data))
+        return self._layout
+
+    @property
+    def cached(self):
+        if self._cached is None:
+            book = openpyxl.load_workbook(io.BytesIO(self.data), read_only=True, data_only=True, keep_links=False)
+            self.stack.callback(book.close)
+            self._cached = book
+        return self._cached
+
+    def parse(self, selection: XlsxTableSelection) -> ParsedFile:
+        return _parse_selection(self, selection)
+
+
+@contextmanager
+def open_selected_workbook(filename, data):
+    with ExitStack() as stack:
+        yield SelectedWorkbook(filename, data, stack)
+
+
 def parse_selected_xlsx(filename: str, data: bytes, selection: XlsxTableSelection) -> ParsedFile:
-    name, sha = xlsx_identity(filename, data)
+    with open_selected_workbook(filename, data) as workbook:
+        return workbook.parse(selection)
+
+
+def _parse_selection(source, selection):
+    name, sha = source.name, source.sha
     if sha != selection.source_sha256:
         raise FileError('XLSX_SOURCE_CHANGED', 'The selection belongs to different workbook bytes.', 409)
     c1, c2 = selection.first_col, selection.last_col
@@ -174,40 +211,35 @@ def parse_selected_xlsx(filename: str, data: bytes, selection: XlsxTableSelectio
     if width * (selection.data_end_row - selection.data_start_row + 2) > MAX_CELLS:
         raise FileError('ANALYSIS_LIMIT', 'Selected table exceeds 2 million cells.', 413)
 
-    with workbook_layout(data) as workbook:
-        sheet = visible_sheet(workbook, selection.sheet)
-        if selection.data_end_row > sheet.max_row or c2 > sheet.max_column:
-            raise FileError('XLSX_RANGE_INVALID', 'Selected table extends outside the worksheet.')
-        if any(intersects(span, selection.header_row, selection.header_row, c1, c2)
-               or intersects(span, selection.data_start_row, selection.data_end_row, c1, c2)
-               for span in sheet.merged_cells.ranges):
-            raise FileError('XLSX_MERGED_RANGE', 'Select a leaf header and data cells outside merged ranges.')
-        header = []
-        for col in range(c1, c2 + 1):
-            cell = sheet.cell(selection.header_row, col)
-            if cell.data_type in ('f', 'e'):
-                raise FileError('XLSX_HEADER_INVALID', 'Header cells must not be formulas or spreadsheet errors.')
-            header.append(HeaderCol(col, (_cell_from_openpyxl(cell).value or '').strip() or None))
-        keys = [norm_header(col.name) for col in header if col.name]
-        if not keys or len(keys) != len(set(keys)) or any(not key for key in keys):
-            raise FileError('XLSX_HEADER_INVALID', 'Choose a header with unique, nonempty normalized labels.')
-        if any(len(col.display) > 200 for col in header):
-            raise FileError('ANALYSIS_LIMIT', 'Header labels are limited to 200 characters.', 413)
+    sheet = visible_sheet(source.layout, selection.sheet)
+    if selection.data_end_row > sheet.max_row or c2 > sheet.max_column:
+        raise FileError('XLSX_RANGE_INVALID', 'Selected table extends outside the worksheet.')
+    if any(intersects(span, selection.header_row, selection.header_row, c1, c2)
+           or intersects(span, selection.data_start_row, selection.data_end_row, c1, c2)
+           for span in sheet.merged_cells.ranges):
+        raise FileError('XLSX_MERGED_RANGE', 'Select a leaf header and data cells outside merged ranges.')
+    header = []
+    for col in range(c1, c2 + 1):
+        cell = sheet.cell(selection.header_row, col)
+        if cell.data_type in ('f', 'e'):
+            raise FileError('XLSX_HEADER_INVALID', 'Header cells must not be formulas or spreadsheet errors.')
+        header.append(HeaderCol(col, (_cell_from_openpyxl(cell).value or '').strip() or None))
+    keys = [norm_header(col.name) for col in header if col.name]
+    if not keys or len(keys) != len(set(keys)) or any(not key for key in keys):
+        raise FileError('XLSX_HEADER_INVALID', 'Choose a header with unique, nonempty normalized labels.')
+    if any(len(col.display) > 200 for col in header):
+        raise FileError('ANALYSIS_LIMIT', 'Header labels are limited to 200 characters.', 413)
 
     try:
-        cached = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
-        try:
-            rows = []
-            for row, strip in enumerate(cached[selection.sheet].iter_rows(min_row=selection.data_start_row,
-                                       max_row=selection.data_end_row, min_col=c1, max_col=c2), selection.data_start_row):
-                cells = [_cell_from_openpyxl(cell) for cell in strip]
-                if any(not _empty(cell.value) for cell in cells):
-                    rows.append(RawRow(row, cells))
-        finally:
-            cached.close()
+        rows = []
+        for row, strip in enumerate(source.cached[selection.sheet].iter_rows(min_row=selection.data_start_row,
+                                    max_row=selection.data_end_row, min_col=c1, max_col=c2), selection.data_start_row):
+            cells = [_cell_from_openpyxl(cell) for cell in strip]
+            if any(not _empty(cell.value) for cell in cells):
+                rows.append(RawRow(row, cells))
     except Exception:
         raise FileError('XLSX_CORRUPT', 'Cannot read selected cell values.') from None
     if not rows:
         raise FileError('XLSX_RANGE_INVALID', 'Selected table has no nonblank cached data rows.')
     parsed = ParsedSheet(selection.sheet, [selection.header_row], header, rows, width, explicit_range=True)
-    return ParsedFile(name, 'xlsx', len(data), sha, [parsed], table_selection=selection)
+    return ParsedFile(name, 'xlsx', len(source.data), sha, [parsed], table_selection=selection)

@@ -163,7 +163,7 @@ def _convert(cell, field):
     return value
 
 
-def preview(parsed, category=None, overrides=None, data=None):
+def preview(parsed, category=None, overrides=None, data=None, *, layout=None):
     sheet = parsed.sheets[0]
     schema = _schema(sheet, category, overrides or {})
     if schema is None:
@@ -174,7 +174,7 @@ def preview(parsed, category=None, overrides=None, data=None):
     provenance = {}
     root_item = None
     if data and profile.document == 'BOM' and 'parent_item' not in mapping:
-        metadata, sources, _ = table_metadata(data, area)
+        metadata, sources, _ = table_metadata(data, area, layout=layout)
         if (candidate := metadata.get('Material')) and len(candidate) <= 160:
             root_item = candidate
             provenance['parent_item'] = sources['Material']

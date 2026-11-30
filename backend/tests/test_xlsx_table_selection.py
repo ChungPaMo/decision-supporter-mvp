@@ -201,3 +201,25 @@ def test_transform_keeps_original_row_column_and_selection_in_digest():
         assert bad['status'] == 'HAS_ERRORS'
         assert bad['issues'][0]['location'] == {'source_index': 0, 'sheet': 'Actual', 'row': 8, 'col': 5}
         assert send(first, index='1').status_code == 422
+def test_original_workbook_reuses_cached_reader_across_two_ranges(monkeypatch):
+    from pathlib import Path
+
+    from app.ingest import xlsx_layout
+
+    name = 'BOM_2027-01.xlsx'
+    raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox' / name).read_bytes()
+    original = xlsx_layout.openpyxl.load_workbook
+    opens = []
+
+    def counted(*args, **kwargs):
+        opens.append((kwargs.get('read_only', False), kwargs.get('data_only', False)))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(xlsx_layout.openpyxl, 'load_workbook', counted)
+    with xlsx_layout.open_selected_workbook(name, raw) as reader:
+        areas = xlsx_layout.detect_table_candidates(reader.layout['Report'], reader.sha)
+        first, second = [reader.parse(area) for area in areas[:2]]
+    assert opens == [(True, False), (False, False), (True, True)]
+    assert first.table_selection != second.table_selection
+    assert first.sha256 == second.sha256
+    assert first.sheets[0].rows[0].row < second.sheets[0].rows[0].row

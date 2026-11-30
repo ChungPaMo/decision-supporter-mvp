@@ -1,4 +1,5 @@
 """Locate explicit metadata tied to a validated table in the same workbook."""
+from contextlib import nullcontext
 from datetime import date, datetime
 import re
 
@@ -110,9 +111,9 @@ def linked_fields(workbook, selection):
                     yield key, value, f'{sheet.title}!{cells[i].coordinate}'
 
 
-def table_metadata(data, selection, *, full_table_link_only=False):
+def table_metadata(data, selection, *, full_table_link_only=False, layout=None):
     values, locations, conflicts = {}, {}, set()
-    with workbook_layout(data) as book:
+    with (nullcontext(layout) if layout is not None else workbook_layout(data)) as book:
         sheet = book[selection.sheet]
         if full_table_link_only and not any(selection == area for area in detect_table_candidates(sheet, selection.source_sha256)):
             return values, locations, []

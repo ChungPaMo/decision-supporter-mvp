@@ -1,0 +1,4301 @@
+{
+  "git_base": "4c070858141ef31c3131ac58848c7a2fe611b3c5",
+  "source_commit": "f874ddeb",
+  "gold_gzip_sha256": "e972bb4260d30a839e238f43ba3ba94afa4449a7ccd653848518a4ff7348bbdf",
+  "fixed_scope": {
+    "files": 200,
+    "categories": 8,
+    "templates": 41,
+    "tables": 422,
+    "columns": 3605,
+    "candidates": 590,
+    "expected_db_rows": 7444
+  },
+  "service_after_edge": {
+    "input_files": 200,
+    "candidates": 590,
+    "initial": {
+      "REVIEW": 111,
+      "MATCHED": 385,
+      "UNSUPPORTED": 94
+    },
+    "manual_column_edits": 1,
+    "automatic_approved": 385,
+    "source_rows": 7444,
+    "input_demand_rows": 0,
+    "forecast_can_run": false,
+    "plan_can_run": false
+  },
+  "service_sql": {
+    "expected_rows": 7444,
+    "actual_exact_rows": 7444,
+    "approved": {
+      "workbook_reference": 385
+    },
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "before_after": {
+    "before": {
+      "p50_ms": 71.8,
+      "p95_ms": 670.3
+    },
+    "after": {
+      "p50_ms": 60.5,
+      "p95_ms": 388.4
+    },
+    "statuses": {
+      "UNSUPPORTED": 94,
+      "REVIEW": 111,
+      "MATCHED": 385
+    },
+    "direct": {
+      "direct": 283,
+      "correct": 283,
+      "protected": 533
+    },
+    "predictions": {
+      "expanded_expected": 2903,
+      "expanded_predicted": 2903,
+      "expanded_correct": 2903,
+      "required_field_locations": 1311,
+      "required_field_locations_correct": 1311,
+      "preview_rows_exact": 3074
+    },
+    "approval_review_counts": {
+      "bom_header,bom_line": 91,
+      "monthly_demand": 3,
+      "workbook_reference_record": 8,
+      "inventory": 7,
+      "MASTER_DUPLICATE_OR_CONFLICT_REQUIRES_RECONCILIATION": 10
+    },
+    "review_cases": [
+      {
+        "candidate_id": 1,
+        "source": "수정본.xlsx",
+        "area": {
+          "data_end_row": 12,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "ab13f3cf216c2d55d7d6e591588c9c048d25a92687231d1d6848f387c8332014"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 3,
+        "source": "수정본.xlsx",
+        "area": {
+          "data_end_row": 24,
+          "data_start_row": 17,
+          "first_col": 1,
+          "header_row": 16,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "ab13f3cf216c2d55d7d6e591588c9c048d25a92687231d1d6848f387c8332014"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 5,
+        "source": "수정본.xlsx",
+        "area": {
+          "data_end_row": 36,
+          "data_start_row": 28,
+          "first_col": 1,
+          "header_row": 27,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "ab13f3cf216c2d55d7d6e591588c9c048d25a92687231d1d6848f387c8332014"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 7,
+        "source": "수정본.xlsx",
+        "area": {
+          "data_end_row": 44,
+          "data_start_row": 40,
+          "first_col": 1,
+          "header_row": 39,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "ab13f3cf216c2d55d7d6e591588c9c048d25a92687231d1d6848f387c8332014"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 9,
+        "source": "수정본.xlsx",
+        "area": {
+          "data_end_row": 52,
+          "data_start_row": 48,
+          "first_col": 1,
+          "header_row": 47,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "ab13f3cf216c2d55d7d6e591588c9c048d25a92687231d1d6848f387c8332014"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 11,
+        "source": "수정본.xlsx",
+        "area": {
+          "data_end_row": 62,
+          "data_start_row": 56,
+          "first_col": 1,
+          "header_row": 55,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "ab13f3cf216c2d55d7d6e591588c9c048d25a92687231d1d6848f387c8332014"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 13,
+        "source": "EXPORT.xlsx",
+        "area": {
+          "data_end_row": 14,
+          "data_start_row": 7,
+          "first_col": 3,
+          "header_row": 6,
+          "last_col": 12,
+          "sheet": "1월",
+          "source_sha256": "eadc24b8e19b613af5a4e1a57e375ea28fb93dfce849cabd0aee09f9e0e688f5"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 15,
+        "source": "EXPORT.xlsx",
+        "area": {
+          "data_end_row": 24,
+          "data_start_row": 18,
+          "first_col": 3,
+          "header_row": 17,
+          "last_col": 12,
+          "sheet": "1월",
+          "source_sha256": "eadc24b8e19b613af5a4e1a57e375ea28fb93dfce849cabd0aee09f9e0e688f5"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 17,
+        "source": "EXPORT.xlsx",
+        "area": {
+          "data_end_row": 33,
+          "data_start_row": 28,
+          "first_col": 3,
+          "header_row": 27,
+          "last_col": 12,
+          "sheet": "1월",
+          "source_sha256": "eadc24b8e19b613af5a4e1a57e375ea28fb93dfce849cabd0aee09f9e0e688f5"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 20,
+        "source": "BOM_2027-01.xlsx",
+        "area": {
+          "data_end_row": 10,
+          "data_start_row": 5,
+          "first_col": 3,
+          "header_row": 4,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "33960eb4e997320f1e47b48ed2dcf10d0f87e24b5457cac9f6500635702df2ab"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 22,
+        "source": "BOM_2027-01.xlsx",
+        "area": {
+          "data_end_row": 21,
+          "data_start_row": 15,
+          "first_col": 3,
+          "header_row": 14,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "33960eb4e997320f1e47b48ed2dcf10d0f87e24b5457cac9f6500635702df2ab"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 24,
+        "source": "BOM_2027-01.xlsx",
+        "area": {
+          "data_end_row": 40,
+          "data_start_row": 27,
+          "first_col": 3,
+          "header_row": 26,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "33960eb4e997320f1e47b48ed2dcf10d0f87e24b5457cac9f6500635702df2ab"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 26,
+        "source": "BOM_2027-01.xlsx",
+        "area": {
+          "data_end_row": 56,
+          "data_start_row": 46,
+          "first_col": 3,
+          "header_row": 45,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "33960eb4e997320f1e47b48ed2dcf10d0f87e24b5457cac9f6500635702df2ab"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 28,
+        "source": "BOM_2027-01.xlsx",
+        "area": {
+          "data_end_row": 71,
+          "data_start_row": 62,
+          "first_col": 3,
+          "header_row": 61,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "33960eb4e997320f1e47b48ed2dcf10d0f87e24b5457cac9f6500635702df2ab"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 30,
+        "source": "download (3).xlsx",
+        "area": {
+          "data_end_row": 13,
+          "data_start_row": 8,
+          "first_col": 3,
+          "header_row": 7,
+          "last_col": 12,
+          "sheet": "Sheet1",
+          "source_sha256": "1b0c188c1196393c687f0eef9c73edf40e189985541bff376e3fa2bc6d301952"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 32,
+        "source": "download (3).xlsx",
+        "area": {
+          "data_end_row": 25,
+          "data_start_row": 18,
+          "first_col": 3,
+          "header_row": 17,
+          "last_col": 12,
+          "sheet": "Sheet1",
+          "source_sha256": "1b0c188c1196393c687f0eef9c73edf40e189985541bff376e3fa2bc6d301952"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 34,
+        "source": "download (3).xlsx",
+        "area": {
+          "data_end_row": 36,
+          "data_start_row": 30,
+          "first_col": 3,
+          "header_row": 29,
+          "last_col": 12,
+          "sheet": "Sheet1",
+          "source_sha256": "1b0c188c1196393c687f0eef9c73edf40e189985541bff376e3fa2bc6d301952"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 36,
+        "source": "download (3).xlsx",
+        "area": {
+          "data_end_row": 48,
+          "data_start_row": 40,
+          "first_col": 3,
+          "header_row": 39,
+          "last_col": 12,
+          "sheet": "Sheet1",
+          "source_sha256": "1b0c188c1196393c687f0eef9c73edf40e189985541bff376e3fa2bc6d301952"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 38,
+        "source": "download (3).xlsx",
+        "area": {
+          "data_end_row": 58,
+          "data_start_row": 53,
+          "first_col": 3,
+          "header_row": 52,
+          "last_col": 12,
+          "sheet": "Sheet1",
+          "source_sha256": "1b0c188c1196393c687f0eef9c73edf40e189985541bff376e3fa2bc6d301952"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 40,
+        "source": "download (3).xlsx",
+        "area": {
+          "data_end_row": 68,
+          "data_start_row": 63,
+          "first_col": 3,
+          "header_row": 62,
+          "last_col": 12,
+          "sheet": "Sheet1",
+          "source_sha256": "1b0c188c1196393c687f0eef9c73edf40e189985541bff376e3fa2bc6d301952"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 42,
+        "source": "download (3).xlsx",
+        "area": {
+          "data_end_row": 77,
+          "data_start_row": 72,
+          "first_col": 3,
+          "header_row": 71,
+          "last_col": 12,
+          "sheet": "Sheet1",
+          "source_sha256": "1b0c188c1196393c687f0eef9c73edf40e189985541bff376e3fa2bc6d301952"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 45,
+        "source": "data.xlsx",
+        "area": {
+          "data_end_row": 120,
+          "data_start_row": 6,
+          "first_col": 1,
+          "header_row": 5,
+          "last_col": 11,
+          "sheet": "Report",
+          "source_sha256": "1ef058e46198057d7fc470b97426374f9c525fe5fd02c569ff4760c14692df92"
+        },
+        "target": "monthly_demand",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "EXECUTED_SALE",
+          "RETURNS_AND_CANCELLATIONS",
+          "SALES_UNIT"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "SALES_TRANSFORM_REQUIRED"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 49,
+        "source": "수정본 (14).xlsx",
+        "area": {
+          "data_end_row": 46,
+          "data_start_row": 8,
+          "first_col": 2,
+          "header_row": 7,
+          "last_col": 11,
+          "sheet": "Sheet1",
+          "source_sha256": "87761b335b28d888ba761706467c2cc75092b1225e0603878aa524129e38b6fa"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          8,
+          10,
+          13,
+          14,
+          15,
+          17,
+          18,
+          21,
+          23,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          33,
+          34,
+          35,
+          36,
+          39,
+          40,
+          45,
+          46
+        ]
+      },
+      {
+        "candidate_id": 80,
+        "source": "report.xlsx",
+        "area": {
+          "data_end_row": 12,
+          "data_start_row": 5,
+          "first_col": 1,
+          "header_row": 4,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "91b0a58439d90bf33670e503ed86fd4e0c42c70830cc0315dd8a4a596d5b8183"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 82,
+        "source": "report.xlsx",
+        "area": {
+          "data_end_row": 23,
+          "data_start_row": 17,
+          "first_col": 1,
+          "header_row": 16,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "91b0a58439d90bf33670e503ed86fd4e0c42c70830cc0315dd8a4a596d5b8183"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 84,
+        "source": "report.xlsx",
+        "area": {
+          "data_end_row": 39,
+          "data_start_row": 29,
+          "first_col": 1,
+          "header_row": 28,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "91b0a58439d90bf33670e503ed86fd4e0c42c70830cc0315dd8a4a596d5b8183"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 86,
+        "source": "report.xlsx",
+        "area": {
+          "data_end_row": 53,
+          "data_start_row": 44,
+          "first_col": 1,
+          "header_row": 43,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "91b0a58439d90bf33670e503ed86fd4e0c42c70830cc0315dd8a4a596d5b8183"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 88,
+        "source": "report.xlsx",
+        "area": {
+          "data_end_row": 67,
+          "data_start_row": 58,
+          "first_col": 1,
+          "header_row": 57,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "91b0a58439d90bf33670e503ed86fd4e0c42c70830cc0315dd8a4a596d5b8183"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 90,
+        "source": "report.xlsx",
+        "area": {
+          "data_end_row": 82,
+          "data_start_row": 72,
+          "first_col": 1,
+          "header_row": 71,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "91b0a58439d90bf33670e503ed86fd4e0c42c70830cc0315dd8a4a596d5b8183"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 94,
+        "source": "검토 (69).xlsx",
+        "area": {
+          "data_end_row": 20,
+          "data_start_row": 3,
+          "first_col": 1,
+          "header_row": 2,
+          "last_col": 7,
+          "sheet": "Report",
+          "source_sha256": "aeea4ea0332af2713dade55ddaba0e02c3aa2dd509bc3fa8a6fdd55ed068a1b4"
+        },
+        "target": "inventory",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "SNAPSHOT_DATE",
+          "WAREHOUSE_SCOPE",
+          "BUSINESS_DEFINITION_OF_ALLOCATION"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "STOCK_ALLOCATION_UNKNOWN",
+          "STOCK_SCOPE_UNKNOWN"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 97,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 13,
+          "data_start_row": 9,
+          "first_col": 1,
+          "header_row": 8,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 99,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 22,
+          "data_start_row": 18,
+          "first_col": 1,
+          "header_row": 17,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 101,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 34,
+          "data_start_row": 27,
+          "first_col": 1,
+          "header_row": 26,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 103,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 44,
+          "data_start_row": 39,
+          "first_col": 1,
+          "header_row": 38,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 105,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 55,
+          "data_start_row": 49,
+          "first_col": 1,
+          "header_row": 48,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 107,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 67,
+          "data_start_row": 59,
+          "first_col": 1,
+          "header_row": 58,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 109,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 79,
+          "data_start_row": 72,
+          "first_col": 1,
+          "header_row": 71,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 111,
+        "source": "첨부 (37).xlsx",
+        "area": {
+          "data_end_row": 89,
+          "data_start_row": 83,
+          "first_col": 1,
+          "header_row": 82,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "849571030920b25ea5eeb4688d72e2304af6b55336be3b8fe4de39bc14e0b516"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "LOSS_SCALE_UNKNOWN",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 118,
+        "source": "report (91).xlsx",
+        "area": {
+          "data_end_row": 10,
+          "data_start_row": 4,
+          "first_col": 1,
+          "header_row": 3,
+          "last_col": 8,
+          "sheet": "Data",
+          "source_sha256": "001f0a1ab2948e3f456f4ab57db070b78844ab29ea0d1a75578c31396aa7e3ff"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 120,
+        "source": "report (91).xlsx",
+        "area": {
+          "data_end_row": 28,
+          "data_start_row": 16,
+          "first_col": 1,
+          "header_row": 15,
+          "last_col": 8,
+          "sheet": "Data",
+          "source_sha256": "001f0a1ab2948e3f456f4ab57db070b78844ab29ea0d1a75578c31396aa7e3ff"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 122,
+        "source": "report (91).xlsx",
+        "area": {
+          "data_end_row": 39,
+          "data_start_row": 33,
+          "first_col": 1,
+          "header_row": 32,
+          "last_col": 8,
+          "sheet": "Data",
+          "source_sha256": "001f0a1ab2948e3f456f4ab57db070b78844ab29ea0d1a75578c31396aa7e3ff"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 124,
+        "source": "report (91).xlsx",
+        "area": {
+          "data_end_row": 56,
+          "data_start_row": 45,
+          "first_col": 1,
+          "header_row": 44,
+          "last_col": 8,
+          "sheet": "Data",
+          "source_sha256": "001f0a1ab2948e3f456f4ab57db070b78844ab29ea0d1a75578c31396aa7e3ff"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 126,
+        "source": "report (91).xlsx",
+        "area": {
+          "data_end_row": 68,
+          "data_start_row": 61,
+          "first_col": 1,
+          "header_row": 60,
+          "last_col": 8,
+          "sheet": "Data",
+          "source_sha256": "001f0a1ab2948e3f456f4ab57db070b78844ab29ea0d1a75578c31396aa7e3ff"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 140,
+        "source": "data (60).xlsx",
+        "area": {
+          "data_end_row": 12,
+          "data_start_row": 8,
+          "first_col": 2,
+          "header_row": 7,
+          "last_col": 11,
+          "sheet": "raw",
+          "source_sha256": "bdaaa1933daa1c29fb866a994b02822333ca61c1152caa742c7c8388a265df60"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 142,
+        "source": "data (60).xlsx",
+        "area": {
+          "data_end_row": 22,
+          "data_start_row": 17,
+          "first_col": 2,
+          "header_row": 16,
+          "last_col": 11,
+          "sheet": "raw",
+          "source_sha256": "bdaaa1933daa1c29fb866a994b02822333ca61c1152caa742c7c8388a265df60"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 144,
+        "source": "data (60).xlsx",
+        "area": {
+          "data_end_row": 30,
+          "data_start_row": 26,
+          "first_col": 2,
+          "header_row": 25,
+          "last_col": 11,
+          "sheet": "raw",
+          "source_sha256": "bdaaa1933daa1c29fb866a994b02822333ca61c1152caa742c7c8388a265df60"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 182,
+        "source": "최종 (99).xlsx",
+        "area": {
+          "data_end_row": 75,
+          "data_start_row": 4,
+          "first_col": 1,
+          "header_row": 3,
+          "last_col": 3,
+          "sheet": "1월",
+          "source_sha256": "2de0fa7e565ce16a7611202fff2e45f7224f8b3da2c6b7554f6b32c75fbce074"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 188,
+        "source": "data (34).xlsx",
+        "area": {
+          "data_end_row": 19,
+          "data_start_row": 2,
+          "first_col": 2,
+          "header_row": 1,
+          "last_col": 8,
+          "sheet": "조회결과",
+          "source_sha256": "4029d7d50124c10523460073c8378d24e18a91724a72c5357a5c7af86c6847ea"
+        },
+        "target": "inventory",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "SNAPSHOT_DATE",
+          "WAREHOUSE_SCOPE",
+          "BUSINESS_DEFINITION_OF_ALLOCATION"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "STOCK_ALLOCATION_UNKNOWN",
+          "STOCK_SCOPE_UNKNOWN"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 191,
+        "source": "검토 (31).xlsx",
+        "area": {
+          "data_end_row": 11,
+          "data_start_row": 5,
+          "first_col": 1,
+          "header_row": 4,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "809cc4a896f7445282fe18f28135deca60b9dee1a70899a5d02ae4d8249b2f10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 193,
+        "source": "검토 (31).xlsx",
+        "area": {
+          "data_end_row": 22,
+          "data_start_row": 16,
+          "first_col": 1,
+          "header_row": 15,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "809cc4a896f7445282fe18f28135deca60b9dee1a70899a5d02ae4d8249b2f10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 195,
+        "source": "검토 (31).xlsx",
+        "area": {
+          "data_end_row": 34,
+          "data_start_row": 28,
+          "first_col": 1,
+          "header_row": 27,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "809cc4a896f7445282fe18f28135deca60b9dee1a70899a5d02ae4d8249b2f10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 197,
+        "source": "검토 (31).xlsx",
+        "area": {
+          "data_end_row": 45,
+          "data_start_row": 40,
+          "first_col": 1,
+          "header_row": 39,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "809cc4a896f7445282fe18f28135deca60b9dee1a70899a5d02ae4d8249b2f10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 199,
+        "source": "검토 (31).xlsx",
+        "area": {
+          "data_end_row": 57,
+          "data_start_row": 51,
+          "first_col": 1,
+          "header_row": 50,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "809cc4a896f7445282fe18f28135deca60b9dee1a70899a5d02ae4d8249b2f10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 201,
+        "source": "검토 (31).xlsx",
+        "area": {
+          "data_end_row": 68,
+          "data_start_row": 63,
+          "first_col": 1,
+          "header_row": 62,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "809cc4a896f7445282fe18f28135deca60b9dee1a70899a5d02ae4d8249b2f10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 203,
+        "source": "Sheet (32).xlsx",
+        "area": {
+          "data_end_row": 76,
+          "data_start_row": 7,
+          "first_col": 3,
+          "header_row": 6,
+          "last_col": 12,
+          "sheet": "Report",
+          "source_sha256": "1e22c58b9e18e39468ed2cd3f898ca81d0730edec646547833bfb5104fc70316"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          8,
+          11,
+          12,
+          13,
+          14,
+          18,
+          19,
+          24,
+          26,
+          27,
+          29,
+          31,
+          32,
+          33,
+          34,
+          35,
+          38,
+          44,
+          45,
+          47,
+          48,
+          49,
+          51,
+          55,
+          57,
+          58,
+          63,
+          65,
+          69,
+          72,
+          75,
+          76
+        ]
+      },
+      {
+        "candidate_id": 205,
+        "source": "Sheet (43).xlsx",
+        "area": {
+          "data_end_row": 13,
+          "data_start_row": 5,
+          "first_col": 3,
+          "header_row": 4,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "b47bb5bbcd102346982461e27d9291d4eedc75e0eab8c6983af65e2f588f528f"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 207,
+        "source": "Sheet (43).xlsx",
+        "area": {
+          "data_end_row": 28,
+          "data_start_row": 18,
+          "first_col": 3,
+          "header_row": 17,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "b47bb5bbcd102346982461e27d9291d4eedc75e0eab8c6983af65e2f588f528f"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 209,
+        "source": "Sheet (43).xlsx",
+        "area": {
+          "data_end_row": 41,
+          "data_start_row": 34,
+          "first_col": 3,
+          "header_row": 33,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "b47bb5bbcd102346982461e27d9291d4eedc75e0eab8c6983af65e2f588f528f"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 211,
+        "source": "Sheet (43).xlsx",
+        "area": {
+          "data_end_row": 54,
+          "data_start_row": 47,
+          "first_col": 3,
+          "header_row": 46,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "b47bb5bbcd102346982461e27d9291d4eedc75e0eab8c6983af65e2f588f528f"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 213,
+        "source": "Sheet (43).xlsx",
+        "area": {
+          "data_end_row": 68,
+          "data_start_row": 59,
+          "first_col": 3,
+          "header_row": 58,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "b47bb5bbcd102346982461e27d9291d4eedc75e0eab8c6983af65e2f588f528f"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 221,
+        "source": "export (26).xlsx",
+        "area": {
+          "data_end_row": 83,
+          "data_start_row": 4,
+          "first_col": 2,
+          "header_row": 3,
+          "last_col": 4,
+          "sheet": "Sheet1",
+          "source_sha256": "758ba726c44b3340c93934910f65a1198fdac6bef0066f931613be8b489e2717"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 239,
+        "source": "data (22).xlsx",
+        "area": {
+          "data_end_row": 15,
+          "data_start_row": 5,
+          "first_col": 2,
+          "header_row": 4,
+          "last_col": 9,
+          "sheet": "Data",
+          "source_sha256": "f8acd36256b5e58902619692a49edd8fdfa0f54278a5f9553af6f6532a9269f3"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 241,
+        "source": "data (22).xlsx",
+        "area": {
+          "data_end_row": 34,
+          "data_start_row": 21,
+          "first_col": 2,
+          "header_row": 20,
+          "last_col": 9,
+          "sheet": "Data",
+          "source_sha256": "f8acd36256b5e58902619692a49edd8fdfa0f54278a5f9553af6f6532a9269f3"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 243,
+        "source": "data (22).xlsx",
+        "area": {
+          "data_end_row": 50,
+          "data_start_row": 39,
+          "first_col": 2,
+          "header_row": 38,
+          "last_col": 9,
+          "sheet": "Data",
+          "source_sha256": "f8acd36256b5e58902619692a49edd8fdfa0f54278a5f9553af6f6532a9269f3"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 245,
+        "source": "data (22).xlsx",
+        "area": {
+          "data_end_row": 61,
+          "data_start_row": 56,
+          "first_col": 2,
+          "header_row": 55,
+          "last_col": 9,
+          "sheet": "Data",
+          "source_sha256": "f8acd36256b5e58902619692a49edd8fdfa0f54278a5f9553af6f6532a9269f3"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 247,
+        "source": "data (22).xlsx",
+        "area": {
+          "data_end_row": 78,
+          "data_start_row": 67,
+          "first_col": 2,
+          "header_row": 66,
+          "last_col": 9,
+          "sheet": "Data",
+          "source_sha256": "f8acd36256b5e58902619692a49edd8fdfa0f54278a5f9553af6f6532a9269f3"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 278,
+        "source": "최종 (21).xlsx",
+        "area": {
+          "data_end_row": 81,
+          "data_start_row": 3,
+          "first_col": 3,
+          "header_row": 2,
+          "last_col": 5,
+          "sheet": "Report",
+          "source_sha256": "01da0121fb506879dd91c75883d3016e00ba082d1a0f5df25101eb4d36b353de"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 302,
+        "source": "최종 (54).xlsx",
+        "area": {
+          "data_end_row": 13,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "35565f0e7e04d15e1f9c1b7954c934e7af9807f1e32e6a341546e34ae6cb7be2"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 304,
+        "source": "최종 (54).xlsx",
+        "area": {
+          "data_end_row": 25,
+          "data_start_row": 17,
+          "first_col": 1,
+          "header_row": 16,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "35565f0e7e04d15e1f9c1b7954c934e7af9807f1e32e6a341546e34ae6cb7be2"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 306,
+        "source": "최종 (54).xlsx",
+        "area": {
+          "data_end_row": 38,
+          "data_start_row": 30,
+          "first_col": 1,
+          "header_row": 29,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "35565f0e7e04d15e1f9c1b7954c934e7af9807f1e32e6a341546e34ae6cb7be2"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 319,
+        "source": "data (28).xlsx",
+        "area": {
+          "data_end_row": 51,
+          "data_start_row": 9,
+          "first_col": 2,
+          "header_row": 8,
+          "last_col": 11,
+          "sheet": "1월",
+          "source_sha256": "00a909beb6530f0bef22d376d56f350e80ca7efd7fc55e5eb26d5a2654576729"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          11,
+          14,
+          17,
+          19,
+          20,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          37,
+          38,
+          40,
+          43,
+          45,
+          46,
+          49,
+          50,
+          51
+        ]
+      },
+      {
+        "candidate_id": 334,
+        "source": "보고 (95).xlsx",
+        "area": {
+          "data_end_row": 15,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "e7736a68f7ecec2e21d617a626999029c4ce62b08ea45c00b3eb91e8f5054d2d"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 336,
+        "source": "보고 (95).xlsx",
+        "area": {
+          "data_end_row": 26,
+          "data_start_row": 20,
+          "first_col": 1,
+          "header_row": 19,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "e7736a68f7ecec2e21d617a626999029c4ce62b08ea45c00b3eb91e8f5054d2d"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 338,
+        "source": "보고 (95).xlsx",
+        "area": {
+          "data_end_row": 35,
+          "data_start_row": 31,
+          "first_col": 1,
+          "header_row": 30,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "e7736a68f7ecec2e21d617a626999029c4ce62b08ea45c00b3eb91e8f5054d2d"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 340,
+        "source": "보고 (95).xlsx",
+        "area": {
+          "data_end_row": 45,
+          "data_start_row": 39,
+          "first_col": 1,
+          "header_row": 38,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "e7736a68f7ecec2e21d617a626999029c4ce62b08ea45c00b3eb91e8f5054d2d"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 342,
+        "source": "보고 (95).xlsx",
+        "area": {
+          "data_end_row": 55,
+          "data_start_row": 49,
+          "first_col": 1,
+          "header_row": 48,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "e7736a68f7ecec2e21d617a626999029c4ce62b08ea45c00b3eb91e8f5054d2d"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 345,
+        "source": "작업장부하_v2 (92).xlsx",
+        "area": {
+          "data_end_row": 46,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "Sheet1",
+          "source_sha256": "c1978fcf3f2aca63fd831749b733f01fa56d4e270789efd762a495dbe20950b6"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          9,
+          11,
+          12,
+          13,
+          16,
+          17,
+          19,
+          22,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          33,
+          34,
+          36,
+          37,
+          39,
+          45
+        ]
+      },
+      {
+        "candidate_id": 364,
+        "source": "첨부 (87).xlsx",
+        "area": {
+          "data_end_row": 155,
+          "data_start_row": 8,
+          "first_col": 2,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "e63bf1544e5d79e7de6aeaf9403752b16ac628ffa9c6b390bc97283041feb72c"
+        },
+        "target": "product",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 365,
+        "source": "첨부 (87).xlsx",
+        "area": {
+          "data_end_row": 155,
+          "data_start_row": 8,
+          "first_col": 2,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "e63bf1544e5d79e7de6aeaf9403752b16ac628ffa9c6b390bc97283041feb72c"
+        },
+        "target": "product",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [
+          "DUPLICATE_PRODUCT_ID"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 366,
+        "source": "첨부 (87).xlsx",
+        "area": {
+          "data_end_row": 155,
+          "data_start_row": 8,
+          "first_col": 2,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "1월",
+          "source_sha256": "e63bf1544e5d79e7de6aeaf9403752b16ac628ffa9c6b390bc97283041feb72c"
+        },
+        "target": "material",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [
+          "DUPLICATE_MATERIAL_ID"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 371,
+        "source": "수정본 (89).xlsx",
+        "area": {
+          "data_end_row": 139,
+          "data_start_row": 6,
+          "first_col": 2,
+          "header_row": 5,
+          "last_col": 12,
+          "sheet": "Data",
+          "source_sha256": "68968b51959837f711667bea83d3fc1d043fd303ab1bf7960245af0efcb523b2"
+        },
+        "target": "monthly_demand",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "EXECUTED_SALE",
+          "RETURNS_AND_CANCELLATIONS",
+          "SALES_UNIT"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "SALES_TRANSFORM_REQUIRED"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 385,
+        "source": "보고 (45).xlsx",
+        "area": {
+          "data_end_row": 61,
+          "data_start_row": 4,
+          "first_col": 1,
+          "header_row": 3,
+          "last_col": 3,
+          "sheet": "조회결과",
+          "source_sha256": "5dd88a03b1045d8be0aae0276272c27bd5ef902f597ed2428ab9eaca004caceb"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 399,
+        "source": "조회_v2.xlsx",
+        "area": {
+          "data_end_row": 118,
+          "data_start_row": 6,
+          "first_col": 1,
+          "header_row": 5,
+          "last_col": 11,
+          "sheet": "raw",
+          "source_sha256": "3125346c954938871b95c46d7ed552ed9f13f86a6bf86bb2c8da78cc38bee6af"
+        },
+        "target": "monthly_demand",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "EXECUTED_SALE",
+          "RETURNS_AND_CANCELLATIONS",
+          "SALES_UNIT"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "SALES_TRANSFORM_REQUIRED"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 402,
+        "source": "ERP_2027-01.xlsx",
+        "area": {
+          "data_end_row": 153,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 9,
+          "sheet": "조회결과",
+          "source_sha256": "6182a781f39829871d1d3b540bd55e5254ff89f045499e8090c2bc9021255425"
+        },
+        "target": "product",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 403,
+        "source": "ERP_2027-01.xlsx",
+        "area": {
+          "data_end_row": 153,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 9,
+          "sheet": "조회결과",
+          "source_sha256": "6182a781f39829871d1d3b540bd55e5254ff89f045499e8090c2bc9021255425"
+        },
+        "target": "product",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [
+          "DUPLICATE_PRODUCT_ID"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 404,
+        "source": "ERP_2027-01.xlsx",
+        "area": {
+          "data_end_row": 153,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 9,
+          "sheet": "조회결과",
+          "source_sha256": "6182a781f39829871d1d3b540bd55e5254ff89f045499e8090c2bc9021255425"
+        },
+        "target": "material",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [
+          "DUPLICATE_MATERIAL_ID"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 405,
+        "source": "첨부 (56).xlsx",
+        "area": {
+          "data_end_row": 72,
+          "data_start_row": 7,
+          "first_col": 1,
+          "header_row": 6,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "1c25cad281324389a80b04af2a668d51ee5af29ef8516245bd5e190b143a8508"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          7,
+          11,
+          12,
+          13,
+          20,
+          24,
+          26,
+          28,
+          29,
+          32,
+          33,
+          34,
+          35,
+          36,
+          38,
+          40,
+          41,
+          42,
+          44,
+          46,
+          49,
+          50,
+          51,
+          53,
+          54,
+          58,
+          61,
+          63,
+          65,
+          69,
+          70
+        ]
+      },
+      {
+        "candidate_id": 406,
+        "source": "자료 (31).xlsx",
+        "area": {
+          "data_end_row": 81,
+          "data_start_row": 3,
+          "first_col": 2,
+          "header_row": 2,
+          "last_col": 4,
+          "sheet": "Report",
+          "source_sha256": "d5a6b3a1030571a5169a05c563930e3d6e6fd87151f1c1e4d2cce2e3d2515a7f"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 440,
+        "source": "download (25).xlsx",
+        "area": {
+          "data_end_row": 71,
+          "data_start_row": 7,
+          "first_col": 1,
+          "header_row": 6,
+          "last_col": 9,
+          "sheet": "조회결과",
+          "source_sha256": "be28a7031e973d22a3712f8028c506a2d5bd9697032ce3da0e548fbd41857afd"
+        },
+        "target": "inventory",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "SNAPSHOT_DATE",
+          "WAREHOUSE_SCOPE",
+          "BUSINESS_DEFINITION_OF_ALLOCATION"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "STOCK_ALLOCATION_UNKNOWN",
+          "STOCK_RECONCILIATION",
+          "STOCK_SCOPE_UNKNOWN"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 444,
+        "source": "자료 (34).xlsx",
+        "area": {
+          "data_end_row": 19,
+          "data_start_row": 2,
+          "first_col": 1,
+          "header_row": 1,
+          "last_col": 7,
+          "sheet": "1월",
+          "source_sha256": "56031a8a0ebd12ca1afac30494ef236c7fd6dfdc7233ac19c846e1e92431976e"
+        },
+        "target": "inventory",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "SNAPSHOT_DATE",
+          "WAREHOUSE_SCOPE",
+          "BUSINESS_DEFINITION_OF_ALLOCATION"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "STOCK_ALLOCATION_UNKNOWN",
+          "STOCK_SCOPE_UNKNOWN"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 449,
+        "source": "Book1 (16).xlsx",
+        "area": {
+          "data_end_row": 63,
+          "data_start_row": 6,
+          "first_col": 3,
+          "header_row": 5,
+          "last_col": 11,
+          "sheet": "조회결과",
+          "source_sha256": "87e9101be4e17d9eacdf0edab3df35400ac87732c98f9ab1c3f93d2c5d5c8f90"
+        },
+        "target": "product",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 450,
+        "source": "Book1 (16).xlsx",
+        "area": {
+          "data_end_row": 63,
+          "data_start_row": 6,
+          "first_col": 3,
+          "header_row": 5,
+          "last_col": 11,
+          "sheet": "조회결과",
+          "source_sha256": "87e9101be4e17d9eacdf0edab3df35400ac87732c98f9ab1c3f93d2c5d5c8f90"
+        },
+        "target": "product",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [
+          "DUPLICATE_PRODUCT_ID"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 451,
+        "source": "Book1 (16).xlsx",
+        "area": {
+          "data_end_row": 63,
+          "data_start_row": 6,
+          "first_col": 3,
+          "header_row": 5,
+          "last_col": 11,
+          "sheet": "조회결과",
+          "source_sha256": "87e9101be4e17d9eacdf0edab3df35400ac87732c98f9ab1c3f93d2c5d5c8f90"
+        },
+        "target": "material",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 452,
+        "source": "Book1 (16).xlsx",
+        "area": {
+          "data_end_row": 63,
+          "data_start_row": 6,
+          "first_col": 3,
+          "header_row": 5,
+          "last_col": 11,
+          "sheet": "조회결과",
+          "source_sha256": "87e9101be4e17d9eacdf0edab3df35400ac87732c98f9ab1c3f93d2c5d5c8f90"
+        },
+        "target": "material",
+        "expected_state": "REVIEW",
+        "status": "REVIEW",
+        "missing_facts": [],
+        "validation_codes": [
+          "DUPLICATE_MATERIAL_ID"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 463,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 12,
+          "data_start_row": 4,
+          "first_col": 2,
+          "header_row": 3,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 465,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 29,
+          "data_start_row": 18,
+          "first_col": 2,
+          "header_row": 17,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 467,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 42,
+          "data_start_row": 35,
+          "first_col": 2,
+          "header_row": 34,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 469,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 57,
+          "data_start_row": 48,
+          "first_col": 2,
+          "header_row": 47,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 471,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 70,
+          "data_start_row": 63,
+          "first_col": 2,
+          "header_row": 62,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 473,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 84,
+          "data_start_row": 76,
+          "first_col": 2,
+          "header_row": 75,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 475,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 98,
+          "data_start_row": 89,
+          "first_col": 2,
+          "header_row": 88,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 477,
+        "source": "export (83).xlsx",
+        "area": {
+          "data_end_row": 109,
+          "data_start_row": 103,
+          "first_col": 2,
+          "header_row": 102,
+          "last_col": 9,
+          "sheet": "1월",
+          "source_sha256": "2bda6873cceb5d182e0db6de7fd695464b8b954e3aacc1db9b22e4074d09fdea"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 479,
+        "source": "BOM_v2.xlsx",
+        "area": {
+          "data_end_row": 16,
+          "data_start_row": 5,
+          "first_col": 1,
+          "header_row": 4,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "16a3e256531a8b8c64baf5ca6fce182bcc99d9152d55f4d605f2343c4910cf5b"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 481,
+        "source": "BOM_v2.xlsx",
+        "area": {
+          "data_end_row": 31,
+          "data_start_row": 21,
+          "first_col": 1,
+          "header_row": 20,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "16a3e256531a8b8c64baf5ca6fce182bcc99d9152d55f4d605f2343c4910cf5b"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 483,
+        "source": "BOM_v2.xlsx",
+        "area": {
+          "data_end_row": 43,
+          "data_start_row": 36,
+          "first_col": 1,
+          "header_row": 35,
+          "last_col": 8,
+          "sheet": "Report",
+          "source_sha256": "16a3e256531a8b8c64baf5ca6fce182bcc99d9152d55f4d605f2343c4910cf5b"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_CATEGORY_UNCONFIRMED",
+          "BOM_MULTILEVEL_UNSUPPORTED",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 486,
+        "source": "report (85).xlsx",
+        "area": {
+          "data_end_row": 95,
+          "data_start_row": 4,
+          "first_col": 3,
+          "header_row": 3,
+          "last_col": 5,
+          "sheet": "Report",
+          "source_sha256": "d5b50682c28fec89bad7cc48a8a3172b777c9439bf8351771984e495808b41d8"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 489,
+        "source": "data (87).xlsx",
+        "area": {
+          "data_end_row": 95,
+          "data_start_row": 4,
+          "first_col": 1,
+          "header_row": 3,
+          "last_col": 3,
+          "sheet": "Report",
+          "source_sha256": "81389520b8363b7176b08c782efcc15561d3af5a27c52be81be284a591bbc492"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 501,
+        "source": "export (88).xlsx",
+        "area": {
+          "data_end_row": 20,
+          "data_start_row": 3,
+          "first_col": 3,
+          "header_row": 2,
+          "last_col": 9,
+          "sheet": "Report",
+          "source_sha256": "df4972fe4c6d8d5ee3da28b538d4c0c65f4ad278f53faed13f0c151c5d0285da"
+        },
+        "target": "inventory",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "SNAPSHOT_DATE",
+          "WAREHOUSE_SCOPE",
+          "BUSINESS_DEFINITION_OF_ALLOCATION"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "STOCK_ALLOCATION_UNKNOWN",
+          "STOCK_SCOPE_UNKNOWN"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 503,
+        "source": "ERP_2027-01 (95).xlsx",
+        "area": {
+          "data_end_row": 69,
+          "data_start_row": 6,
+          "first_col": 1,
+          "header_row": 5,
+          "last_col": 9,
+          "sheet": "raw",
+          "source_sha256": "e7e448100751e5e848fe6d9495159189d12b8c7dd34919ee2d3fccc11838b9d4"
+        },
+        "target": "inventory",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "SNAPSHOT_DATE",
+          "WAREHOUSE_SCOPE",
+          "BUSINESS_DEFINITION_OF_ALLOCATION"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "STOCK_ALLOCATION_UNKNOWN",
+          "STOCK_RECONCILIATION",
+          "STOCK_SCOPE_UNKNOWN"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 514,
+        "source": "보고 (23).xlsx",
+        "area": {
+          "data_end_row": 83,
+          "data_start_row": 6,
+          "first_col": 1,
+          "header_row": 5,
+          "last_col": 9,
+          "sheet": "조회결과",
+          "source_sha256": "2b4da7d5edfce540a9ab7ecb53ae363fb40b40de2cf73d7800c67b59aca9cbdf"
+        },
+        "target": "inventory",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "SNAPSHOT_DATE",
+          "WAREHOUSE_SCOPE",
+          "BUSINESS_DEFINITION_OF_ALLOCATION"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING",
+          "STOCK_ALLOCATION_UNKNOWN",
+          "STOCK_RECONCILIATION",
+          "STOCK_SCOPE_UNKNOWN"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 534,
+        "source": "download (82).xlsx",
+        "area": {
+          "data_end_row": 82,
+          "data_start_row": 10,
+          "first_col": 3,
+          "header_row": 9,
+          "last_col": 12,
+          "sheet": "raw",
+          "source_sha256": "d6463cdf6d2a5897dff8682ea70837d5f60a40f7e785f197a566789a51cc4af9"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          10,
+          11,
+          12,
+          14,
+          15,
+          20,
+          21,
+          22,
+          23,
+          25,
+          26,
+          30,
+          36,
+          37,
+          38,
+          40,
+          44,
+          45,
+          46,
+          47,
+          48,
+          50,
+          54,
+          59,
+          60,
+          61,
+          63,
+          65,
+          71,
+          73,
+          80,
+          81
+        ]
+      },
+      {
+        "candidate_id": 535,
+        "source": "download (9).xlsx",
+        "area": {
+          "data_end_row": 69,
+          "data_start_row": 8,
+          "first_col": 1,
+          "header_row": 7,
+          "last_col": 10,
+          "sheet": "Report",
+          "source_sha256": "168a463310a2b63c479f32a6aaa5346a11a05d95702d7f77e3e8377e2c6c9cc6"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          8,
+          9,
+          10,
+          13,
+          14,
+          20,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          31,
+          32,
+          33,
+          34,
+          42,
+          44,
+          45,
+          46,
+          49,
+          50,
+          51,
+          52,
+          54,
+          55,
+          56,
+          57,
+          60,
+          61,
+          64,
+          65,
+          66,
+          68,
+          69
+        ]
+      },
+      {
+        "candidate_id": 552,
+        "source": "report (10).xlsx",
+        "area": {
+          "data_end_row": 46,
+          "data_start_row": 7,
+          "first_col": 1,
+          "header_row": 6,
+          "last_col": 10,
+          "sheet": "raw",
+          "source_sha256": "3a362851187fb73d728efbeefb48a595ddda5e0e48fd380564064f6ae9c62a82"
+        },
+        "target": "workbook_reference_record",
+        "expected_state": "PARTIAL",
+        "status": "MATCHED",
+        "missing_facts": [],
+        "validation_codes": [
+          "REFERENCE_ROW_EXCLUDED"
+        ],
+        "excluded_source_rows": [
+          7,
+          10,
+          15,
+          16,
+          24,
+          29,
+          30,
+          34,
+          36,
+          39,
+          44,
+          45
+        ]
+      },
+      {
+        "candidate_id": 556,
+        "source": "자재명세서(1월).xlsx",
+        "area": {
+          "data_end_row": 15,
+          "data_start_row": 8,
+          "first_col": 2,
+          "header_row": 7,
+          "last_col": 11,
+          "sheet": "Sheet1",
+          "source_sha256": "73bd99094d486af751fe38b1d0240b770c06d42b0125146d3e329dbfba30ae10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 558,
+        "source": "자재명세서(1월).xlsx",
+        "area": {
+          "data_end_row": 28,
+          "data_start_row": 20,
+          "first_col": 2,
+          "header_row": 19,
+          "last_col": 11,
+          "sheet": "Sheet1",
+          "source_sha256": "73bd99094d486af751fe38b1d0240b770c06d42b0125146d3e329dbfba30ae10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 560,
+        "source": "자재명세서(1월).xlsx",
+        "area": {
+          "data_end_row": 37,
+          "data_start_row": 33,
+          "first_col": 2,
+          "header_row": 32,
+          "last_col": 11,
+          "sheet": "Sheet1",
+          "source_sha256": "73bd99094d486af751fe38b1d0240b770c06d42b0125146d3e329dbfba30ae10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 562,
+        "source": "자재명세서(1월).xlsx",
+        "area": {
+          "data_end_row": 45,
+          "data_start_row": 41,
+          "first_col": 2,
+          "header_row": 40,
+          "last_col": 11,
+          "sheet": "Sheet1",
+          "source_sha256": "73bd99094d486af751fe38b1d0240b770c06d42b0125146d3e329dbfba30ae10"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 564,
+        "source": "첨부 (69).xlsx",
+        "area": {
+          "data_end_row": 88,
+          "data_start_row": 4,
+          "first_col": 1,
+          "header_row": 3,
+          "last_col": 3,
+          "sheet": "1월",
+          "source_sha256": "b59f24e1c9d4d9ee768637967d4115a9a860f570ae82fcb927dcf2f5209e8092"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      },
+      {
+        "candidate_id": 584,
+        "source": "Book1 (30).xlsx",
+        "area": {
+          "data_end_row": 70,
+          "data_start_row": 3,
+          "first_col": 1,
+          "header_row": 2,
+          "last_col": 3,
+          "sheet": "Sheet1",
+          "source_sha256": "c23067530019b6c6b1211566be8f35393bb227316595120f155e7af0f13a7d51"
+        },
+        "target": "bom_header,bom_line",
+        "expected_state": "HOLD",
+        "status": "REVIEW",
+        "missing_facts": [
+          "BOM_ID",
+          "APPROVED_REVISION",
+          "EFFECTIVE_FROM",
+          "ACTIVE_STATUS",
+          "APPROVED_MASTER"
+        ],
+        "validation_codes": [
+          "BOM_BASIS_UNKNOWN",
+          "BOM_SOURCE_INCOMPLETE",
+          "REQUIRED_FIELD_MISSING"
+        ],
+        "excluded_source_rows": []
+      }
+    ]
+  },
+  "models": {
+    "evaluation": "development-fit",
+    "pairs": 43261,
+    "metrics": {
+      "Exact": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "hold": 2734,
+        "right": 169,
+        "top3": 725,
+        "decision_seconds": 0.13533989991992712,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.05821564,
+        "over_hold_rate": 0.94178436
+      },
+      "Alias": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 696,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 6,
+        "top3": 2895,
+        "decision_seconds": 0.07150319986976683,
+        "wrong_direct": 0,
+        "precision": 0.99793175,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "RapidFuzz": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 696,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 6,
+        "top3": 2895,
+        "decision_seconds": 0.12191300000995398,
+        "wrong_direct": 0,
+        "precision": 0.99793175,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Levenshtein": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 696,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 6,
+        "top3": 2895,
+        "decision_seconds": 0.1185890999622643,
+        "wrong_direct": 0,
+        "precision": 0.99793175,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Jaro-Winkler": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 696,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 6,
+        "top3": 2895,
+        "decision_seconds": 0.1035712999291718,
+        "wrong_direct": 0,
+        "precision": 0.99793175,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "TF-IDF char": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 639,
+        "right": 1980,
+        "hold": 923,
+        "wrong_protected": 63,
+        "top3": 2191,
+        "decision_seconds": 0.24192860000766814,
+        "wrong_direct": 0,
+        "precision": 0.969163,
+        "recall": 0.68205305,
+        "over_hold_rate": 0.31794695
+      },
+      "TF-IDF word": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 691,
+        "right": 2634,
+        "hold": 251,
+        "wrong_direct": 18,
+        "wrong_protected": 11,
+        "top3": 2665,
+        "decision_seconds": 0.22074140002951026,
+        "precision": 0.98911003,
+        "recall": 0.90733724,
+        "over_hold_rate": 0.08646228
+      },
+      "BM25 char": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 611,
+        "right": 2001,
+        "hold": 902,
+        "wrong_protected": 91,
+        "top3": 2191,
+        "decision_seconds": 0.16984109999611974,
+        "wrong_direct": 0,
+        "precision": 0.95650096,
+        "recall": 0.68928694,
+        "over_hold_rate": 0.31071306
+      },
+      "Lexical RRF": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 571,
+        "right": 2732,
+        "wrong_protected": 131,
+        "hold": 171,
+        "top3": 2895,
+        "decision_seconds": 0.10938919987529516,
+        "wrong_direct": 0,
+        "precision": 0.9542438,
+        "recall": 0.94109542,
+        "over_hold_rate": 0.05890458
+      },
+      "pair_logistic": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 696,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 6,
+        "top3": 2895,
+        "decision_seconds": 0.37904489994980395,
+        "wrong_direct": 0,
+        "precision": 0.99793175,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "LightGBM": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.1247036000713706,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "CatBoost": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.3456858000718057,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "HGB": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.3098655000794679,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "XGBoost": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.49365690001286566,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "LambdaRank": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "hold": 2903,
+        "top3": 2895,
+        "decision_seconds": 0.13171499990858138,
+        "right": 0,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": null,
+        "recall": 0.0,
+        "over_hold_rate": 1.0
+      },
+      "table_relation_HGB": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.2612650999799371,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Random Forest": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.07493000011891127,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Extra Trees": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.14326040004380047,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Pairwise hard negatives": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 682,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 20,
+        "top3": 2895,
+        "decision_seconds": 0.33005360001698136,
+        "wrong_direct": 0,
+        "precision": 0.99313894,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Listwise softmax": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 696,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 6,
+        "top3": 2895,
+        "decision_seconds": 0.281301099807024,
+        "wrong_direct": 0,
+        "precision": 0.99793175,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Voting ensemble": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.07802219991572201,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Weighted ensemble": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.2720983999315649,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Weighted + Hungarian": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.2528379999566823,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Stacking": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "right": 2895,
+        "hold": 8,
+        "top3": 2895,
+        "decision_seconds": 0.30787339992821217,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "Verified Solar soft targets": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 696,
+        "right": 2895,
+        "hold": 8,
+        "wrong_protected": 6,
+        "top3": 2895,
+        "decision_seconds": 0.30378159997053444,
+        "wrong_direct": 0,
+        "precision": 0.99793175,
+        "recall": 0.99724423,
+        "over_hold_rate": 0.00275577
+      },
+      "E5": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "hold": 2781,
+        "right": 122,
+        "top3": 2504,
+        "decision_seconds": 0.27902749995701015,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.04202549,
+        "over_hold_rate": 0.95797451
+      },
+      "BGE-M3 Q4": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 677,
+        "hold": 2393,
+        "right": 510,
+        "wrong_protected": 25,
+        "top3": 2546,
+        "decision_seconds": 0.2835925000254065,
+        "wrong_direct": 0,
+        "precision": 0.95327103,
+        "recall": 0.17568033,
+        "over_hold_rate": 0.82431967
+      },
+      "Sentence-BERT MiniLM": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "hold": 2903,
+        "top3": 636,
+        "decision_seconds": 0.05427740002050996,
+        "right": 0,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": null,
+        "recall": 0.0,
+        "over_hold_rate": 1.0
+      },
+      "BGE-M3 + Cross-Encoder": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "hold": 2895,
+        "right": 8,
+        "top3": 2612,
+        "decision_seconds": 0.441158700035885,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.00275577,
+        "over_hold_rate": 0.99724423
+      },
+      "TinyBERT": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 702,
+        "hold": 2851,
+        "right": 52,
+        "top3": 1811,
+        "decision_seconds": 0.4768747000489384,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "precision": 1.0,
+        "recall": 0.0179125,
+        "over_hold_rate": 0.9820875
+      },
+      "Sparse + Dense weighted": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 648,
+        "hold": 1139,
+        "right": 1764,
+        "wrong_protected": 54,
+        "top3": 2748,
+        "decision_seconds": 0.4456064000260085,
+        "wrong_direct": 0,
+        "precision": 0.97029703,
+        "recall": 0.60764726,
+        "over_hold_rate": 0.39235274
+      },
+      "Sparse + Dense RRF": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 671,
+        "hold": 1844,
+        "right": 1059,
+        "wrong_protected": 31,
+        "top3": 2748,
+        "decision_seconds": 0.14756599999964237,
+        "wrong_direct": 0,
+        "precision": 0.97155963,
+        "recall": 0.36479504,
+        "over_hold_rate": 0.63520496
+      },
+      "Dense projection contrastive": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 661,
+        "hold": 1036,
+        "right": 1819,
+        "wrong_direct": 48,
+        "wrong_protected": 41,
+        "top3": 2780,
+        "decision_seconds": 0.34808390005491674,
+        "precision": 0.9533543,
+        "recall": 0.62659318,
+        "over_hold_rate": 0.3568722
+      },
+      "Dense projection triplet": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 697,
+        "hold": 2487,
+        "right": 402,
+        "wrong_direct": 14,
+        "wrong_protected": 5,
+        "top3": 2650,
+        "decision_seconds": 0.5713365999981761,
+        "precision": 0.95486936,
+        "recall": 0.13847744,
+        "over_hold_rate": 0.85669997
+      },
+      "Dense projection supervised_contrastive": {
+        "columns": 3605,
+        "expected": 2903,
+        "normal_hold": 685,
+        "right": 502,
+        "hold": 2401,
+        "wrong_protected": 17,
+        "top3": 2773,
+        "decision_seconds": 0.5485581001266837,
+        "wrong_direct": 0,
+        "precision": 0.9672447,
+        "recall": 0.17292456,
+        "over_hold_rate": 0.82707544
+      }
+    },
+    "estimator_seconds": {
+      "pair_logistic": 0.03877940005622804,
+      "LightGBM": 0.22272149985656142,
+      "CatBoost": 0.9445556998252869,
+      "HGB": 0.6599174998700619,
+      "XGBoost": 0.3023894000798464,
+      "LambdaRank": 0.25341679994016886,
+      "table_relation_HGB": 0.990407699951902,
+      "Random Forest": 0.4673866000957787,
+      "Extra Trees": 0.6401698000263423,
+      "Listwise softmax": 3.7955080000683665
+    },
+    "local_dense": {
+      "E5": {
+        "seconds": 3.21335590002127,
+        "weight_bytes": 487351240,
+        "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3"
+      },
+      "BGE-M3 Q4": {
+        "seconds": 18.27229869994335,
+        "weight_bytes": 1265320432,
+        "revision": "4de13258303883538bd53b696b452bf8099f0858"
+      },
+      "Sentence-BERT MiniLM": {
+        "seconds": 3.580387899884954,
+        "weight_bytes": 135702676,
+        "revision": "1427fd652930e4ba29e8149678df786c240d8825"
+      },
+      "BGE-M3 + Cross-Encoder": {
+        "seconds": 43.223835999844596,
+        "distinct_pairs": 1033,
+        "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+        "weight_sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+        "tokenizer_sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3",
+        "weight_bytes": 570727094,
+        "ort": "1.32.0",
+        "threads": 2
+      },
+      "TinyBERT": {
+        "seconds": 16.382200099993497,
+        "weight_bytes": 17552980
+      }
+    },
+    "projections": {
+      "contrastive": {
+        "file": ".artifacts/workbook-fixed-methods-20261130.contrastive.npy",
+        "bytes": 131200,
+        "sha256": "428bc7456afe9450d7ae499fbb405d95741a2119425d014bf19dbbb837f6de8e",
+        "loss": 0.04809099808335304
+      },
+      "triplet": {
+        "file": ".artifacts/workbook-fixed-methods-20261130.triplet.npy",
+        "bytes": 131200,
+        "sha256": "bea1c8f0abce3a9ad5a3394517922a6e939086ed1724c7eeab308565a621d19c",
+        "loss": 0.03740844875574112
+      },
+      "supervised_contrastive": {
+        "file": ".artifacts/workbook-fixed-methods-20261130.supervised_contrastive.npy",
+        "bytes": 131200,
+        "sha256": "1e69950de41a19b780f9702f48c87dba707be9774e67b31b222eaae0ef4de9b5",
+        "loss": 0.261923611164093
+      }
+    },
+    "solar_teacher": {
+      "verified_header_field_pairs": 23,
+      "weighted_fit_pairs": 231
+    },
+    "listwise_loss": 0.007254218682646751,
+    "local_dense_resource_run": {
+      "E5": {
+        "seconds": 2.6685819001868367,
+        "weight_bytes": 487351240,
+        "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "rss_before_bytes": 222093312,
+        "rss_after_inference_bytes": 962183168
+      },
+      "BGE-M3 Q4": {
+        "seconds": 13.91730699990876,
+        "weight_bytes": 1265320432,
+        "revision": "4de13258303883538bd53b696b452bf8099f0858",
+        "rss_before_bytes": 280334336,
+        "rss_after_inference_bytes": 1780080640
+      },
+      "Sentence-BERT MiniLM": {
+        "seconds": 1.4831718001514673,
+        "weight_bytes": 135702676,
+        "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+        "rss_before_bytes": 289275904,
+        "rss_after_inference_bytes": 626212864
+      },
+      "BGE-M3 + Cross-Encoder": {
+        "seconds": 36.51720230001956,
+        "distinct_pairs": 1033,
+        "rss_before_bytes": 292421632,
+        "rss_after_inference_bytes": 1163780096,
+        "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+        "weight_sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+        "tokenizer_sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3",
+        "weight_bytes": 570727094,
+        "ort": "1.32.0",
+        "threads": 2
+      },
+      "TinyBERT": {
+        "seconds": 5.400577000109479,
+        "weight_bytes": 17552980,
+        "rss_before_bytes": 395505664,
+        "rss_after_inference_bytes": 608284672
+      }
+    }
+  },
+  "original_direct_model_control": {
+    "SketchMatcher": {
+      "direct": 283,
+      "correct": 283,
+      "protected": 440,
+      "overmapped": 93
+    },
+    "HGB (0.80)": {
+      "direct": 283,
+      "correct": 202,
+      "protected": 490,
+      "hold": 81,
+      "overmapped": 43
+    },
+    "local table evidence fusion": {
+      "direct": 283,
+      "correct": 271,
+      "protected": 532,
+      "overmapped": 1,
+      "hold": 12
+    },
+    "service with structural guards": {
+      "direct": 283,
+      "correct": 283,
+      "protected": 533
+    }
+  },
+  "solar": {
+    "scores": {
+      "solar-mini-4-5-preview forward": {
+        "columns": 37,
+        "expected": 31,
+        "right": 26,
+        "hold": 5,
+        "normal_hold": 4,
+        "wrong_protected": 2,
+        "wrong_direct": 0,
+        "precision": 0.92857143,
+        "recall": 0.83870968,
+        "over_hold_rate": 0.16129032
+      },
+      "solar-mini-4-5-preview reverse": {
+        "columns": 37,
+        "expected": 31,
+        "right": 24,
+        "hold": 5,
+        "normal_hold": 6,
+        "wrong_direct": 2,
+        "wrong_protected": 0,
+        "precision": 0.92307692,
+        "recall": 0.77419355,
+        "over_hold_rate": 0.16129032
+      },
+      "solar-mini4-260922 forward": {
+        "columns": 37,
+        "expected": 31,
+        "right": 18,
+        "hold": 8,
+        "wrong_protected": 1,
+        "normal_hold": 5,
+        "wrong_direct": 5,
+        "precision": 0.75,
+        "recall": 0.58064516,
+        "over_hold_rate": 0.25806452
+      },
+      "solar-mini4-260922 reverse": {
+        "columns": 37,
+        "expected": 31,
+        "right": 20,
+        "wrong_direct": 2,
+        "hold": 9,
+        "normal_hold": 6,
+        "wrong_protected": 0,
+        "precision": 0.90909091,
+        "recall": 0.64516129,
+        "over_hold_rate": 0.29032258
+      },
+      "solar-pro4-260806 forward": {
+        "columns": 37,
+        "expected": 31,
+        "right": 22,
+        "hold": 8,
+        "normal_hold": 6,
+        "wrong_direct": 1,
+        "wrong_protected": 0,
+        "precision": 0.95652174,
+        "recall": 0.70967742,
+        "over_hold_rate": 0.25806452
+      },
+      "solar-pro4-260806 reverse": {
+        "columns": 37,
+        "expected": 31,
+        "right": 26,
+        "hold": 4,
+        "normal_hold": 5,
+        "wrong_protected": 1,
+        "wrong_direct": 1,
+        "precision": 0.92857143,
+        "recall": 0.83870968,
+        "over_hold_rate": 0.12903226
+      },
+      "local": {
+        "columns": 37,
+        "expected": 31,
+        "right": 31,
+        "normal_hold": 6,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "hold": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "over_hold_rate": 0.0
+      },
+      "four-of-six consensus": {
+        "columns": 37,
+        "expected": 31,
+        "right": 23,
+        "hold": 7,
+        "normal_hold": 6,
+        "wrong_direct": 1,
+        "wrong_protected": 0,
+        "precision": 0.95833333,
+        "recall": 0.74193548,
+        "over_hold_rate": 0.22580645
+      },
+      "local with guarded Solar": {
+        "columns": 37,
+        "expected": 31,
+        "right": 31,
+        "normal_hold": 6,
+        "wrong_direct": 0,
+        "wrong_protected": 0,
+        "hold": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "over_hold_rate": 0.0
+      }
+    },
+    "disagreements": {
+      "wrong_external_challenges": 11,
+      "extra_verified_recommendations": 0,
+      "extra_wrong": 0
+    },
+    "costs": {
+      "solar-mini-4-5-preview": {
+        "calls": 8,
+        "charged_nanos": 188342,
+        "reserved_nanos": 861355,
+        "received": 8,
+        "p50_seconds": 0.609,
+        "p95_seconds": 0.692,
+        "charged_usd": "0.000188342"
+      },
+      "solar-mini4-260922": {
+        "calls": 8,
+        "charged_nanos": 1941940,
+        "reserved_nanos": 8654910,
+        "received": 8,
+        "p50_seconds": 1.572,
+        "p95_seconds": 3.276,
+        "charged_usd": "0.00194194"
+      },
+      "solar-pro4-260806": {
+        "calls": 8,
+        "charged_nanos": 3622080,
+        "reserved_nanos": 25962090,
+        "received": 8,
+        "p50_seconds": 3.866,
+        "p95_seconds": 5.679,
+        "charged_usd": "0.00362208"
+      }
+    },
+    "charged_usd": "0.005752362",
+    "panel_tables": 4,
+    "reserved_ceiling_usd": "0.035478355"
+  },
+  "missing_fact_search": {
+    "files": 200,
+    "sheets": 364,
+    "text_cells": 45908,
+    "reversed_operations": 209,
+    "reversed_with_cross_file_key": 0,
+    "shared_identifiers": 28,
+    "hits": {
+      "bom_revision": 0,
+      "bom_release": 159,
+      "inventory_snapshot": 0,
+      "allocation": 111,
+      "actual_sale": 0
+    }
+  },
+  "pytest_no_db": {
+    "passed": 1615,
+    "skipped": 69
+  },
+  "openapi": "passed",
+  "typescript": "passed",
+  "vite_production": "passed"
+}

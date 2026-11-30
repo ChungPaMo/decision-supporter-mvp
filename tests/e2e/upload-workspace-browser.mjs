@@ -6,6 +6,8 @@ import { runSupport, uploadSupport } from './upload-workspace-support.mjs';
 
 const {chromium, expect} = createRequire(path.resolve('frontend/package.json'))('@playwright/test');
 const {UPLOAD_E2E_WEB: web, UPLOAD_E2E_API: api, UPLOAD_E2E_SCREENSHOTS: captures, UPLOAD_E2E_SUPPORT_DIR: support} = process.env;
+const frozenOnly = process.env.UPLOAD_E2E_FROZEN_ONLY === '1';
+if (frozenOnly) assert.ok(!support, 'The frozen regression uses exactly the original 200 uploads');
 for (const address of [web, api]) assert.match(address ?? '', /^http:\/\/127\.0\.0\.1:\d+$/);
 const inbox = 'modules/file_classifier/samples/inbox';
 const browser = await chromium.launch({channel:'msedge'});
@@ -93,9 +95,10 @@ try {
   const visibleStatuses = results.locator('.mapping-file-entry .st');
   assert.ok((await visibleStatuses.allTextContents()).every(text=>text.trim()==='사용자 확인 필요'));
   await shot('03-default-review-results',results);
-  assert.match(summary, /매칭 완료\s*428\s*건/);
-  assert.match(summary, /사용자 확인 필요\s*124\s*건/);
-  assert.match(summary, /등록 미지원\s*38\s*건/);
+  const [complete, confirmation, unsupported] = frozenOnly ? [377,119,94] : [428,124,38];
+  for (const [label, count] of [['매칭 완료',complete],['사용자 확인 필요',confirmation],['등록 미지원',unsupported]]) {
+    assert.match(summary,new RegExp(`${label}\\s*${count}\\s*건`));
+  }
   console.log('Initial UI results:', summary);
   const statusTotals = {};
   const matchedSamples = [];
@@ -105,9 +108,14 @@ try {
   }
   console.log('Workbook replies:',matchReplies.size, 'Statuses:',statusTotals, 'Matched sample:',matchedSamples.slice(0,5));
   assert.ok(statusTotals.MATCHED > 0 && statusTotals.REVIEW > 0 && statusTotals.UNSUPPORTED > 0);
+  if (frozenOnly) {
+    assert.equal(matchReplies.size,200);
+    assert.deepEqual(statusTotals,{MATCHED:385,REVIEW:111,UNSUPPORTED:94});
+  }
 
   const filter = results.getByLabel('사용자 확인 필요만',{exact:true});
-  const reviewed = results.locator('details.mapping-file').first();
+  const filesToReview = results.locator('details.mapping-file');
+  const reviewed = (frozenOnly ? filesToReview.filter({hasText:'BOM_2027-01.xlsx'}) : filesToReview).first();
   await reviewed.locator('summary').click();
   await reviewed.getByRole('button').first().click();
   const column = results.locator('.mapping-editor').getByLabel('Component number 열의 표준 필드', {exact:true});
@@ -147,7 +155,12 @@ try {
     batches.push(...(await read('/batches?limit=200&offset='+offset)).items);
   }
   const approved = batches.filter(batch=>batch.status==='APPROVED');
-  assert.ok(approved.length > 0 && approved.some(batch=>batch.entity==='product'));
+  if (frozenOnly) {
+    assert.equal(approved.length,385);
+    assert.ok(approved.every(batch=>batch.entity==='workbook_reference'));
+  } else {
+    assert.ok(approved.length > 0 && approved.some(batch=>batch.entity==='product'));
+  }
   const reference = approved.find(batch => batch.entity==='workbook_reference');
   assert.ok(reference);
   const sourceRows = await read('/batches/'+reference.batch_id+'/workbook-records');
@@ -157,7 +170,8 @@ try {
   assert.equal((await page.request.get(api+'/batches/'+reference.batch_id+'/workbook-records?dataset_id='+scope)).status(),200);
   assert.ok(sourceRows.items.every(row => row.source_sha256===reference.file.sha256 && row.source_row>0));
   const products = await read('/products');
-  assert.ok(products.total > 0);
+  if (frozenOnly) assert.equal(products.total,0);
+  else assert.ok(products.total > 0);
   assert.equal((await read('/demand/monthly')).total,0);
   const readiness = await read('/planning-inputs/readiness');
   assert.equal(readiness.reference_storage_available,true);
@@ -174,7 +188,7 @@ try {
     assert.ok(readiness.gaps.some(gap=>gap.input==='capacity'));
   }
   assert.ok(readiness.source_coverage.some(group=>group.reference_kind==='CAPACITY_OPERATION' && group.source_rows>539));
-  assert.ok(readiness.example_links.length > 0);
+  if (!frozenOnly) assert.ok(readiness.example_links.length > 0);
   const coverage = readiness.source_coverage.reduce((s,g)=>({
     sourceRows:s.sourceRows+g.source_rows, itemLinks:s.itemLinks+g.approved_item_links,
     unitMatches:s.unitMatches+g.approved_unit_matches, bomParents:s.bomParents+g.approved_bom_parent_links,
@@ -182,6 +196,7 @@ try {
   }),{sourceRows:0,itemLinks:0,unitMatches:0,bomParents:0,resourceLinks:0});
   console.log('Input readiness coverage:', coverage, 'approved:', readiness.approved_planning_rows,
     'gaps:',readiness.gaps.map(g=>g.input));
+  if (frozenOnly) assert.equal(coverage.sourceRows,7444);
   const partialBatch = approved.find(batch=>batch.entity==='workbook_reference' && batch.file.name==='수정본 (14).xlsx');
   assert.ok(partialBatch);
   const partialDetail = await read('/batches/'+partialBatch.batch_id);
@@ -228,6 +243,11 @@ try {
   assert.equal((await read('/batches/'+approved[0].batch_id)).status,'APPROVED');
   await shot('16-explicit-reset');
   assert.deepEqual(pages,[]);
+  if (frozenOnly && captures) {
+    await fs.writeFile(path.join(captures,'result.json'),JSON.stringify({dataset_id:scope,input_files:files.length,candidates:590,initial:statusTotals,
+      manual_column_edits:1,automatic_approved:approved.length,source_rows:coverage.sourceRows,
+      input_demand_rows:readiness.approved_demand_rows,forecast_can_run:false,plan_can_run:false},null,2));
+  }
 } catch (error) {
   if (captures) {
     await fs.mkdir(captures,{recursive:true});

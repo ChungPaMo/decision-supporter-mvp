@@ -14,7 +14,7 @@ from app.ingest.mapping import ABSOLUTE_COLUMN, ENTITY_FIELDS
 from app.ingest.parsing import FileError, col_letter, parse_file
 from app.ingest.pipeline import PreviewOut, approved_subset, run_preview
 from app.ingest.profiling import ScopedMaster
-from app.ingest.xlsx_layout import detect_table_candidates, parse_selected_xlsx, workbook_layout, xlsx_identity
+from app.ingest.xlsx_layout import detect_table_candidates, open_selected_workbook
 from app.integrations import modules
 from app.integrations.upstage import ApprovedSource, ProviderError, check_permission
 from contracts.interfaces.ingestion import MappingReply
@@ -201,19 +201,29 @@ def process_core(name, data, parsed, entity, master, dataset_id, settings, provi
 
 def match_document(name, data, category, service, dataset_id, settings, provider, match_mapping, external,
                    selection=None, entity=None, overrides=None, default_unit=None, include_mapping=True):
+    args = (name, data, category, service, dataset_id, settings, provider, match_mapping, external,
+            selection, entity, overrides, default_unit, include_mapping)
+    if name.lower().endswith(('.xlsx', '.xlsm')):
+        with open_selected_workbook(name, data) as workbook:
+            return _match_document(*args, workbook=workbook)
+    return _match_document(*args)
+
+
+def _match_document(name, data, category, service, dataset_id, settings, provider, match_mapping, external,
+                    selection, entity, overrides, default_unit, include_mapping, *, workbook=None):
     whole = None
     areas = []
     archives = {}
-    if name.lower().endswith(('.xlsx', '.xlsm')):
-        _, sha = xlsx_identity(name, data)
+    if workbook:
+        sha = workbook.sha
         if selection:
             areas = [selection]
         else:
-            with workbook_layout(data) as book:
-                archives = proven_archive_sheets(book)
-                for sheet in book.worksheets:
-                    if sheet.sheet_state == 'visible':
-                        areas.extend(detect_table_candidates(sheet, sha))
+            book = workbook.layout
+            archives = proven_archive_sheets(book)
+            for sheet in book.worksheets:
+                if sheet.sheet_state == 'visible':
+                    areas.extend(detect_table_candidates(sheet, sha))
     else:
         whole = parse_file(name, data)
         sha = whole.sha256
@@ -240,7 +250,7 @@ def match_document(name, data, category, service, dataset_id, settings, provider
         return modules.registration_route(modules.descriptor(whole))[0]
 
     def reference(parsed, category=None):
-        preview = workbook_reference.preview(parsed, category, overrides, data)
+        preview = workbook_reference.preview(parsed, category, overrides, data, layout=workbook.layout if workbook else None)
         if preview is None:
             return None
         failure = next((i.message for sheet in preview.sheets for i in sheet.issues if i.severity == 'ERROR'), '')
@@ -256,7 +266,9 @@ def match_document(name, data, category, service, dataset_id, settings, provider
     if entity == workbook_reference.ENTITY:
         if selection is None:
             raise FileError('XLSX_RANGE_INVALID', '원본 업무 자료는 표 범위가 필요합니다.')
-        parsed = parse_selected_xlsx(name, data, selection)
+        if workbook is None:
+            raise FileError('UNSUPPORTED_TYPE', 'Table range selection requires XLSX.', 415)
+        parsed = workbook.parse(selection)
         result = reference(parsed)
         if result is None:
             result = MatchTable(status='REVIEW', entity=entity, table_selection=selection,
@@ -264,7 +276,9 @@ def match_document(name, data, category, service, dataset_id, settings, provider
         return MatchReply(source_sha256=sha, tables_detected=1, results=[result])
 
     if entity and entity in ENTITY_FIELDS:
-        parsed = parse_selected_xlsx(name, data, selection) if selection else whole or parse_file(name, data)
+        if selection and workbook is None:
+            raise FileError('UNSUPPORTED_TYPE', 'Table range selection requires XLSX.', 415)
+        parsed = workbook.parse(selection) if selection else whole or parse_file(name, data)
         return MatchReply(source_sha256=sha, tables_detected=len(areas), results=core(parsed, entity, selection))
     if entity:
         hint_entity, section = entity, None
@@ -296,7 +310,7 @@ def match_document(name, data, category, service, dataset_id, settings, provider
     matches = []
     for area in areas or ([None] if whole else []):
         try:
-            parsed = parse_selected_xlsx(name, data, area) if area else whole
+            parsed = workbook.parse(area) if area else whole
             classification = modules.selected_table_classification(modules.classify(modules.descriptor(parsed, 0)), parsed)
             headers = [header.name for header in parsed.sheets[0].header]
             route = business_table(headers) if area else None

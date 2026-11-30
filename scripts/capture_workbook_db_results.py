@@ -22,18 +22,20 @@ from verify_midterm_corpus import INBOX, verify_inbox
 
 
 def classify_and_match(client, files):
-    documents, candidates = [], []
+    documents, candidates, timings = [], [], []
     for offset in range(0, len(files), 25):
         group = files[offset:offset + 25]
         kinds = request(client, 'POST', '/classifications/documents', files=[('files', pair) for pair in group])['results']
         for (name, raw), kind in zip(group, kinds, strict=True):
             documents.append({'file': name, 'category': kind['category']})
+            started = perf_counter()
             reply = request(client, 'POST', '/ingest/db-match', files={'file': (name, raw)},
                             data={'category': kind['category'], 'external_review': 'false', 'match_id': str(uuid4())})
+            timings.append(perf_counter() - started)
             for row in reply['results']:
                 candidates.append({'file': name, **row})
         print('Matched workbooks:', offset + len(group), flush=True)
-    return documents, candidates
+    return documents, candidates, elapsed_summary(timings)
 
 
 def register(client, candidates, files):
@@ -121,6 +123,7 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--catalog', type=Path, help='Legacy frozen column annotations for optional direct metric')
     parser.add_argument('--probe-learned', action='store_true', help='Exercise the learned path using an unchanged workbook.')
+    parser.add_argument('--match-only', action='store_true', help='Measure matching latency without staging or approving batches.')
     args = parser.parse_args()
     cfg = get_settings()
     url = make_url(cfg.database_url)
@@ -142,16 +145,18 @@ def main():
             'dataset_name': 'Fixed workbook database regression', 'description': 'Frozen source data verification',
             'source_type': 'SYNTHETIC'})
         client.params = {'dataset_id': dataset}
-        documents, candidates = classify_and_match(client, list(files.items()))
+        documents, candidates, timing = classify_and_match(client, list(files.items()))
         actual_keys = [[row['file'], row['entity'], row['section'], row['table_selection']] for row in candidates]
         assert actual_keys == keys, 'Candidate geometry or order differs from the frozen denominator'
         annotations = load_fixture(args.catalog)['data'] if args.catalog else fixture.get('documents')
         direct = None
         if annotations:
             direct, _ = score_direct(client, annotations, {})
-        register(client, candidates, files)
+        if not args.match_only:
+            register(client, candidates, files)
         probe = probe_learned_anchor(client, fixture) if args.probe_learned else None
-    result = {'dataset': dataset, 'documents': documents, 'direct': direct, 'candidates': candidates, 'stored': stored_rows(dataset)}
+    result = {'dataset': dataset, 'documents': documents, 'direct': direct, 'candidates': candidates,
+              'stored': stored_rows(dataset), 'match_timing': timing}
     if probe:
         print('Verified learned preview and explicit approval:', probe, flush=True)
         result['learned_probe'] = probe

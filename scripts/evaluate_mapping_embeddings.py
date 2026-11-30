@@ -151,7 +151,12 @@ class OnnxEncoder:
         settings.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
         self.session = ort.InferenceSession(str(directory / 'model.onnx'), settings, providers=['CPUExecutionProvider'])
         self.inputs = [item.name for item in self.session.get_inputs()]
-        self.hidden = next(item.name for item in self.session.get_outputs() if len(item.shape) == 3)
+        outputs = self.session.get_outputs()
+        hidden = next((item for item in outputs if len(item.shape) == 3), None)
+        pooled = next((item for item in outputs if len(item.shape) == 2), None)
+        if not (hidden or pooled):
+            raise ValueError('Expected token or sentence embeddings')
+        self.hidden = (hidden or pooled).name
         self.method = method
         self.runtime = f'onnxruntime {ort.__version__}'
 
@@ -165,7 +170,10 @@ class OnnxEncoder:
         columns = {'input_ids': [token.ids for token in tokens], 'attention_mask': mask,
                    'token_type_ids': [token.type_ids for token in tokens]}
         hidden = self.session.run([self.hidden], {key: np.asarray(columns[key], dtype=np.int64) for key in self.inputs})[0]
-        values = hidden[:, 0] if self.method == 'bge' else (hidden * mask[:, :, None]).sum(1) / mask.sum(1)[:, None]
+        if hidden.ndim == 2:
+            values = hidden
+        else:
+            values = hidden[:, 0] if self.method == 'bge' else (hidden * mask[:, :, None]).sum(1) / mask.sum(1)[:, None]
         return normalized(values)
 
 
