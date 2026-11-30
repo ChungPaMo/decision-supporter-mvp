@@ -1,0 +1,183 @@
+{
+  "feature_and_main_schema_first_outcomes_match": true,
+  "validated_code": "132f40c9a90b0d3829026d4fffe4f895d688d6c3",
+  "corpus": {
+    "source": "f874ddeb",
+    "workbooks": 200,
+    "fixed_candidates": 590,
+    "frozen_gold_sha256": "e972bb4260d30a839e238f43ba3ba94afa4449a7ccd653848518a4ff7348bbdf"
+  },
+  "baseline": {
+    "auto_processed": 377,
+    "requires_review": 119,
+    "excluded": 94
+  },
+  "new_policy_results": {
+    "auto_processed": 377,
+    "explicit_policy_and_approval_processed": 2,
+    "total_processed": 379,
+    "requires_review": 117,
+    "excluded": 94,
+    "wrongly_registered": 0,
+    "requires_review_bom": 89,
+    "requires_review_inventory": 7,
+    "requires_review_crp": 8,
+    "requires_review_master": 10,
+    "requires_review_sales": 3
+  },
+  "legacy_approval_restoration": {
+    "before": {
+      "bom": {
+        "checked": 91,
+        "ready": 0,
+        "blocker_codes": {
+          "BOM_CATEGORY_UNCONFIRMED": 43,
+          "BOM_MULTILEVEL_UNSUPPORTED": 40,
+          "REQUIRED_FIELD_MISSING": 91,
+          "BOM_BASIS_UNKNOWN": 9,
+          "BOM_SOURCE_INCOMPLETE": 9,
+          "LOSS_SCALE_UNKNOWN": 8
+        }
+      },
+      "inventory": {
+        "checked": 7,
+        "ready": 0,
+        "blocker_codes": {
+          "REQUIRED_FIELD_MISSING": 7,
+          "STOCK_ALLOCATION_UNKNOWN": 7,
+          "STOCK_RECONCILIATION": 3,
+          "STOCK_SCOPE_UNKNOWN": 7
+        }
+      },
+      "sales": {
+        "checked": 3,
+        "ready": 0,
+        "mapping_hold": 3
+      }
+    },
+    "after": {
+      "bom": {
+        "checked": 91,
+        "ready": 0,
+        "blocker_codes": {
+          "BOM_CATEGORY_UNCONFIRMED": 39,
+          "BOM_MULTILEVEL_UNSUPPORTED": 40,
+          "REQUIRED_FIELD_MISSING": 91,
+          "BOM_BASIS_UNKNOWN": 9,
+          "BOM_SOURCE_INCOMPLETE": 9,
+          "BOM_UNIT_INCOMPATIBLE": 9,
+          "LOSS_SCALE_UNKNOWN": 8
+        }
+      },
+      "inventory": {
+        "checked": 7,
+        "ready": 0,
+        "blocker_codes": {
+          "REQUIRED_FIELD_MISSING": 7,
+          "STOCK_ALLOCATION_UNKNOWN": 7,
+          "STOCK_RECONCILIATION": 3,
+          "STOCK_SCOPE_UNKNOWN": 7
+        }
+      },
+      "sales": {
+        "checked": 3,
+        "ready": 0,
+        "mapping_hold": 3
+      }
+    }
+  },
+  "new_bom_import": {
+    "before_master": {
+      "examined": 91,
+      "ready": 0,
+      "blocked": 91,
+      "codes": {
+        "BOM_CATEGORY_UNCONFIRMED": 43,
+        "BOM_MULTILEVEL_UNSUPPORTED": 40,
+        "NEW_BOM_COMPONENT_NOT_APPROVED": 91,
+        "NEW_BOM_PARENT_NOT_APPROVED": 82,
+        "REQUIRED_FIELD_MISSING": 91,
+        "BOM_BASIS_UNKNOWN": 9,
+        "BOM_SOURCE_INCOMPLETE": 9,
+        "NEW_BOM_PARENT_AMBIGUOUS": 9,
+        "LOSS_SCALE_UNKNOWN": 8
+      }
+    },
+    "after_master": {
+      "examined": 91,
+      "ready": 2,
+      "blocked": 89,
+      "codes": {
+        "BOM_CATEGORY_UNCONFIRMED": 39,
+        "BOM_MULTILEVEL_UNSUPPORTED": 40,
+        "NEW_BOM_COMPONENT_NOT_APPROVED": 83,
+        "NEW_BOM_PARENT_NOT_APPROVED": 64,
+        "REQUIRED_FIELD_MISSING": 83,
+        "BOM_BASIS_UNKNOWN": 9,
+        "BOM_SOURCE_INCOMPLETE": 9,
+        "BOM_UNIT_INCOMPATIBLE": 9,
+        "NEW_BOM_PARENT_AMBIGUOUS": 9,
+        "LOSS_SCALE_UNKNOWN": 8
+      }
+    },
+    "active_variant_ready": 0,
+    "approved": 2,
+    "approved_lines": 10,
+    "business_policy_actions": {
+      "mode_selections": 1,
+      "select_all": 1,
+      "policy_field_entries": 3,
+      "preview": 1,
+      "apply": 1,
+      "shared_policy_confirmation": 1,
+      "batch_approvals": 2,
+      "total_after_opening_panels": 10
+    },
+    "simulation": {
+      "studied_product": "CP-N2-3030",
+      "candidates_in_preview": 2,
+      "scenario_runs": 2,
+      "base": 3,
+      "what_if": 3,
+      "base_status": "OK",
+      "alt_status": "OK",
+      "what_if_status": "OK",
+      "persisted": false
+    }
+  },
+  "postgresql": {
+    "expected_rows": 7444,
+    "actual_exact_rows": 7444,
+    "approved": {
+      "product": 1,
+      "material": 1,
+      "monthly_demand": 1,
+      "bom": 3,
+      "capacity": 3,
+      "inventory": 1,
+      "routing": 1,
+      "workbook_reference": 385
+    },
+    "precision": 1.0,
+    "recall": 1.0,
+    "formal_drafts": 2,
+    "duplicate_original_blobs": 0,
+    "optional_calculations": 556,
+    "schema_first": {
+      "approved_new_boms": 2,
+      "exact_new_bom_lines": 10,
+      "new_operational_active_boms": 0,
+      "saved_operational_plans": 2
+    }
+  },
+  "supplement_regression": {
+    "approved": 8,
+    "sales_source_rows": 86214,
+    "demand": 498,
+    "forecast": 27,
+    "plans": 3,
+    "saved": 2,
+    "engine": "REAL_ENGINE"
+  },
+  "solar_new_calls": 0
+}

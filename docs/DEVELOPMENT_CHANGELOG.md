@@ -3015,3 +3015,30 @@ main 7e86038에서 시작했다. 부분 처리 표를 검토 목록에 유지하
 **관련 자료**
 
 - [최종 실측과 재검증](WORKBOOK_MAIN_RELEASE_20261130.md) · [브라우저 조작 순서와 실제 캡처](E2E_SERVICE_DEMO.md)
+
+### 2026-11-30 — 신규 BOM 등록과 격리 시뮬레이션
+
+**Git**
+
+- 시작 `40f815e`, 기능 브랜치 `feature/schema-first-import` 구현 `132f40c`를 `main`에 fast-forward로 반영했다.
+- 완료 커밋 제목 `docs: record schema-first import and planning verification`.
+- 완료 커밋 확인은 `git log main -1 --format=%H --fixed-strings --grep='docs: record schema-first import and planning verification'`.
+
+**작업 목적과 구현**
+
+- 기존 승인 판본 복원과 대상 시스템의 신규 BOM 등록을 분리했다. 공통 정책, 결정적 내부 번호·최초 개정, 비활성 기본값, 정확한 원본·승인 마스터 검증과 기존 승인 게이트를 연결했다.
+- 저장된 실제 예측을 사용해 선택한 원본 구성만 바꾼 읽기 전용 시뮬레이션 및 동일 기준 지문을 재확인하는 What-if를 연결했다. 운영 승인 테이블과 계획 이력 보호를 확인했다.
+
+**검증 결과**
+
+- 실제 Edge·FastAPI·격리 PostgreSQL에서 확정한 590건 중 377건 자동 완료, 2건 신규 비활성 승인, 117건 추가 확인, 94건 등록 제외. 기존 승인 복원으로 승인 가능한 원본 BOM은 0건이었다.
+- 동결 원천 7,444/7,444행, 신규 BOM 값 10/10행, 신규 활성 BOM 0건을 SQL로 확인했다. 같은 작업의 보완 자료로 수요예측 27행, 기존 BASE와 What-if 저장, 새로운 두 시나리오와 별도 What-if를 검증했다.
+- 비DB pytest 1,628 통과·69 건너뜀. OpenAPI, TypeScript, Vite, 변경 파일 보안 검사 통과. 신규 Solar 호출과 새 마이그레이션 0건.
+
+**기술적 결정과 남은 문제**
+
+- 10% 미만 목표는 미달이다. 남은 BOM 89표의 주요 사유는 승인 품목 참조 누락과 다단계 전개 제약이다. 재고·마스터·CRP·판매의 실제 업무 확인 요구를 유지했다.
+
+**관련 자료**
+
+- [등록 정책·결과](WORKBOOK_SCHEMA_FIRST_IMPORT_20261130.md) · [원본·신규 SQL 집계](WORKBOOK_SCHEMA_FIRST_IMPORT_RESULTS_20261130.json) · [사용자 흐름과 실제 화면](E2E_SERVICE_DEMO.md)
