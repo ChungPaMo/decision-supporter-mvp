@@ -39,7 +39,7 @@ def installed(c) -> bool:
     revision = c.execute(text('SELECT version_num FROM public.alembic_version')).scalar_one()
     if revision == '0009' and not present:
         return False
-    if revision == '0010' and present:
+    if revision in {'0010', '0011'} and present:
         return True
     raise ApiError(500, ErrorCode.PERSISTENCE_ERROR, 'Scheduled receipt schema is inconsistent.')
 

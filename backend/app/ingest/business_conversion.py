@@ -11,6 +11,10 @@ from app.ingest.source_metadata import table_metadata
 from app.ingest.validation import normalize_unit, parse_qty
 
 
+BOM_RELEASE = {'BOM ID': 'bom_id', 'BOM Version': 'bom_version', 'Valid From': 'valid_from',
+               'Valid To': 'valid_to', 'BOM Status': 'status', 'Is Active': 'is_active'}
+
+
 def master_item(master, code):
     if not master or not code:
         return None
@@ -42,6 +46,7 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
         mapping.holds.insert(0, MappingHold('SOURCE_ROLE_MISMATCH', '표의 업무 구조와 선택한 등록 유형이 다릅니다. 범위와 유형을 확인하세요.'))
         return sheet, mapping
     kind = route[0]
+    explicit_overrides = overrides or {}
     positions = {key: idx for idx, key in enumerate(names)}
     excluded = excluded_columns(overrides)
     if excluded:
@@ -63,6 +68,9 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
                          'base_unit': '재고단위', 'safety_stock_qty': '안전재고량'}
     elif kind == 'flat_bom':
         source_fields = {'product_id': 'upperpartid', 'component_id': 'lowerpartid', 'qty_per': 'quantity'}
+        unit_headers = positions.keys() & {'unit', '단위', 'un'}
+        if len(unit_headers) == 1:
+            source_fields['unit'] = unit_headers.pop()
     elif kind == 'hierarchy':
         source_fields = {'component_id': 'componentnumber', 'unit': 'un', 'qty_per': 'compqty', 'line_no': 'item'}
     elif kind == 'block_bom':
@@ -76,8 +84,14 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
     elif kind == 'physical':
         source_fields = {'item_id': 'part', 'on_hand_qty': 'physicalinventory'}
     metadata, metadata_sources, metadata_conflicts = {}, {}, []
-    if kind in ('hierarchy', 'block_bom', 'balance', 'physical'):
-        metadata, metadata_sources, metadata_conflicts = table_metadata(data, parsed.table_selection)
+    if kind in ('flat_bom', 'hierarchy', 'block_bom', 'balance', 'physical'):
+        metadata, metadata_sources, metadata_conflicts = table_metadata(
+            data, parsed.table_selection, full_table_link_only=kind == 'flat_bom')
+        if kind == 'flat_bom':
+            release_labels = BOM_RELEASE.keys() | {'Material', '기준수량', '기준 단위', 'Base Qty (EA)'}
+            metadata = {label: value for label, value in metadata.items() if label in release_labels}
+            metadata_sources = {label: value for label, value in metadata_sources.items() if label in release_labels}
+            metadata_conflicts = [label for label in metadata_conflicts if label in release_labels]
         if metadata_conflicts:
             reasons['SOURCE_METADATA_CONFLICT'] = '표와 연결된 원본 메타데이터의 값이 서로 다릅니다.'
     parent = metadata.get('Material')
@@ -92,30 +106,45 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
             reasons['BOM_BASIS_CONFLICT'] = '같은 표의 기준수량·단위 정보가 서로 다릅니다.'
     virtual = {}
     explicit = {}
+    original_fields = map_sheet(sheet, overrides, entity).fields
     if kind in ('block_bom', 'hierarchy'):
         explicit = {'product_id': parent, 'base_qty': base_qty,
-                    **{field: metadata.get(label) for label, field in (
-                        ('BOM ID', 'bom_id'), ('BOM Version', 'bom_version'), ('Valid From', 'valid_from'),
-                        ('Valid To', 'valid_to'), ('BOM Status', 'status'), ('Is Active', 'is_active'))}}
+                    **{field: metadata.get(label) for label, field in BOM_RELEASE.items()}}
         if parent and master and parent in master.products and base_unit != master.products[parent].base_unit:
             reasons['BOM_PARENT_UNIT'] = '기준 생산량의 단위와 승인된 모품목 단위가 일치하지 않습니다.'
+    elif kind == 'flat_bom' and metadata.keys() & BOM_RELEASE.keys():
+        parents = {row.cells[positions['upperpartid']].value for row in sheet.rows}
+        if not parent or parents != {parent}:
+            reasons['BOM_RELEASE_SCOPE_UNCONFIRMED'] = '연결된 개정 자료의 모품목이 표의 단일 모품목과 일치해야 합니다.'
+        elif {'product_id', 'base_qty', *BOM_RELEASE.values()} & explicit_overrides.keys():
+            reasons['BOM_RELEASE_SCOPE_UNCONFIRMED'] = '모품목이나 개정 필드를 변경하면 연결된 개정 자료를 다시 확인해야 합니다.'
+        elif not base_qty or not base_unit or any(not metadata.get(label) for label in BOM_RELEASE if label != 'Valid To'):
+            reasons['BOM_LINKED_RELEASE_INCOMPLETE'] = '연결된 원본에서 개정 정보와 단위가 명시된 양수 기준수량을 확인하세요.'
+        else:
+            explicit = {'base_qty': base_qty, **{field: metadata.get(label) for label, field in BOM_RELEASE.items()}}
+            headers_by_col = {header.col: index for index, header in enumerate(sheet.header)}
+            for field in explicit.keys() & original_fields.keys():
+                index = headers_by_col[original_fields[field].col]
+                if any((row.cells[index].value or '').strip() != (explicit[field] or '') for row in sheet.rows):
+                    reasons['SOURCE_METADATA_CONFLICT'] = '표 내부의 개정 정보와 연결된 원본 메타데이터의 값이 다릅니다.'
+                    explicit = {}
+                    break
+            if master and parent in master.products and base_unit != master.products[parent].base_unit:
+                reasons['BOM_PARENT_UNIT'] = '기준 생산량의 단위와 승인된 모품목 단위가 일치하지 않습니다.'
     elif kind in ('balance', 'physical'):
         explicit['as_of_date'] = metadata.get('as_of_date')
         if '단위' not in positions and 'unit' not in positions:
             explicit['unit'] = normalize_unit(metadata.get('stock_unit', ''))
     if explicit:
-        existing = map_sheet(sheet, overrides, entity).fields
         virtual = {field: value for field, value in explicit.items()
-                   if value and field not in existing and field not in (overrides or {})}
+                   if value and field not in original_fields and field not in explicit_overrides}
     item_type = 'component_type' if kind in ('block_bom', 'hierarchy', 'flat_bom') else 'item_type'
-    original_fields = map_sheet(sheet, overrides, entity).fields
     existing_type = original_fields.get(item_type)
     allocation = original_fields.get('allocated_qty') if entity == 'inventory' else None
     allocation_index = next((i for i, header in enumerate(sheet.header) if allocation
                              and header.col == allocation.col and (allocation.method == 'USER_OVERRIDE'
                              or names[i] in {'allocatedqty', 'allocated', '할당재고', '할당수량', '할당량'})), None)
     id_field = 'component_id' if item_type == 'component_type' else 'item_id'
-    explicit_overrides = overrides or {}
     can_derive_type = kind in ('block_bom', 'hierarchy', 'flat_bom', 'balance', 'physical') and not existing_type and not (
         {item_type, id_field} & explicit_overrides.keys())
     role_evidence = {}
@@ -154,7 +183,7 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
                     stack[level] = child
                 if level > 1:
                     reasons['BOM_MULTILEVEL_UNSUPPORTED'] = '하위 조립품 기준량과 현재 계획 엔진의 다단계 전개 지원이 필요합니다.'
-            unit = normalize_unit(value('단위', 'un') or '')
+            unit = normalize_unit(value('단위', 'un', 'unit') or '')
             if not ancestor or not child or raw_qty is None or raw_qty <= 0 or not unit:
                 reasons['BOM_SOURCE_INCOMPLETE'] = '부모·자식, 양수 소요량 또는 구성품 단위를 확인하세요.'
             line.update(parent=ancestor, component=child, level=level, qty_per=raw_qty, unit=unit,

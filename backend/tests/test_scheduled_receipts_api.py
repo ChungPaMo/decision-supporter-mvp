@@ -189,9 +189,10 @@ def test_scope_and_stable_pagination(http):
     assert [connection.dataset_id for connection in snapshots] == [DATASET, DATASET, DATASET, LEGACY]
 
 
-def test_empty_and_unavailable(http):
+@pytest.mark.parametrize('revision', ['0010', '0011'])
+def test_empty_and_unavailable(http, revision):
     client, setup, snapshots = http
-    setup()
+    setup(revision=revision)
     assert get(client) == dict(BASE_QUERY, source_state='AVAILABLE', reason_code=None,
                                items=[], total=0, limit=50, offset=0)
     setup(revision='0009', present=False)
@@ -243,9 +244,10 @@ def test_storage_failures_are_not_empty_pages(http, monkeypatch, failure, status
     resolve.assert_called_once_with(DATASET)
 
 
-def test_mismatched_schema_is_not_unavailable(http):
+@pytest.mark.parametrize('revision', ['0010', '0011'])
+def test_mismatched_schema_is_not_unavailable(http, revision):
     client, setup, _ = http
-    setup(revision='0010', present=False)
+    setup(revision=revision, present=False)
     response = client.get(PATH, params=BASE_QUERY)
     assert response.status_code == 500 and response.json()['detail']['code'] == 'PERSISTENCE_ERROR'
 

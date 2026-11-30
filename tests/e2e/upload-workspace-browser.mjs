@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { runSupport, uploadSupport } from './upload-workspace-support.mjs';
 
 const {chromium, expect} = createRequire(path.resolve('frontend/package.json'))('@playwright/test');
-const {UPLOAD_E2E_WEB: web, UPLOAD_E2E_API: api, UPLOAD_E2E_SCREENSHOTS: captures} = process.env;
+const {UPLOAD_E2E_WEB: web, UPLOAD_E2E_API: api, UPLOAD_E2E_SCREENSHOTS: captures, UPLOAD_E2E_SUPPORT_DIR: support} = process.env;
 for (const address of [web, api]) assert.match(address ?? '', /^http:\/\/127\.0\.0\.1:\d+$/);
 const inbox = 'modules/file_classifier/samples/inbox';
 const browser = await chromium.launch({channel:'msedge'});
@@ -37,7 +38,7 @@ page.on('response', async response => {
 const posted = route => events.filter(event=>event[0]==='POST' && event[1]===route);
 async function shot(name, locator) {
   if (!captures) return;
-  if (locator && /^0[45]-/.test(name)) await locator.evaluate(element => element.scrollIntoView({block:'start'}));
+  if (locator && /^(04|05|09|10|11)-/.test(name)) await locator.evaluate(element => element.scrollIntoView({block:'start'}));
   else await page.evaluate(()=>window.scrollTo(0,0));
   await fs.mkdir(captures,{recursive:true});
   await page.screenshot({path:path.join(captures,name+'.png'),animations:'disabled'});
@@ -109,6 +110,16 @@ try {
   const reviewed = results.locator('details.mapping-file').first();
   await reviewed.locator('summary').click();
   await reviewed.getByRole('button').first().click();
+  const column = results.locator('.mapping-editor').getByLabel('Component number 열의 표준 필드', {exact:true});
+  await expect(column).toBeVisible();
+  const response = page.waitForResponse(reply => new URL(reply.url()).pathname === '/ingest/db-match'
+    && reply.request().method() === 'POST');
+  await column.selectOption('component_id');
+  const revised = await response;
+  assert.equal(revised.status(), 200);
+  expect((await revised.json()).results[0]).toMatchObject({status:'REVIEW', overrides:{component_id:expect.any(String)}});
+  await expect(column).toHaveValue('component_id');
+  assert.equal((await read('/batches')).total,0);
   await shot('04-manual-review',results.locator('.mapping-editor'));
   await page.waitForTimeout(650);
   const requests = posted('/ingest/db-match').length;
@@ -116,6 +127,7 @@ try {
   await tab('DB 매칭').click();
   await page.reload();
   await expect(results).toBeVisible();
+  await expect(column).toHaveValue('component_id');
   assert.equal(posted('/ingest/db-match').length,requests);
 
   await filter.uncheck();
@@ -125,6 +137,7 @@ try {
   page.once('dialog', dialog=>dialog.dismiss());
   await button(/매칭 완료 자료 등록·승인/).click();
   assert.equal((await read('/batches')).total,0);
+  const supportBatches = support ? await uploadSupport({ page, expect, support, read, shot, scope }) : [];
   page.once('dialog', dialog=>dialog.accept());
   await button(/매칭 완료 자료 등록·승인/).click();
   await expect(page.getByText(/등록·승인 \d+건 완료/)).toBeVisible({timeout:360000});
@@ -151,7 +164,15 @@ try {
   assert.equal(readiness.approved_demand_rows,0);
   assert.equal(readiness.usable_forecast_executions,0);
   assert.ok(readiness.gaps.some(gap=>gap.input==='monthly_demand'));
-  assert.ok(readiness.gaps.some(gap=>gap.input==='capacity'));
+  if (support) {
+    for (const batch of supportBatches) {
+      const persisted = await read('/batches/'+batch.batch_id);
+      assert.equal(persisted.status,'APPROVED');
+      assert.equal(persisted.file.sha256,batch.file.sha256);
+    }
+  } else {
+    assert.ok(readiness.gaps.some(gap=>gap.input==='capacity'));
+  }
   assert.ok(readiness.source_coverage.some(group=>group.reference_kind==='CAPACITY_OPERATION' && group.source_rows>539));
   assert.ok(readiness.example_links.length > 0);
   const coverage = readiness.source_coverage.reduce((s,g)=>({
@@ -189,10 +210,6 @@ try {
   assert.equal((await page.request.get(api+'/batches/'+reference.batch_id+'/workbook-records?dataset_id='+otherScope)).status(),404);
   await other.close();
 
-  page.once('dialog', dialog=>dialog.accept());
-  await button('결과 비우기').click();
-  await expect(docs).toHaveCount(0);
-  assert.equal((await read('/batches/'+approved[0].batch_id)).status,'APPROVED');
   await page.goto(web+'/#forecast');
   await expect(page.getByText(/승인된 월별 수요 0행입니다/)).toBeVisible();
   await expect(button('예측 실행')).toBeDisabled();
@@ -200,7 +217,23 @@ try {
   await page.goto(web+'/#plan');
   await expect(page.getByText('먼저 수요 예측을 실행해야 합니다.',{exact:true})).toBeVisible();
   await shot('08-plan-input-missing');
+  if (support) await runSupport({ page, expect, web, support, read, shot, approved: supportBatches });
+
+  await page.goto(web+'/#ingest');
+  await tab('문서 분류').click();
+  await expect(docs.locator('tbody tr')).toHaveCount(support ? 208 : 200);
+  page.once('dialog', dialog=>dialog.accept());
+  await button('결과 비우기').click();
+  await expect(docs).toHaveCount(0);
+  assert.equal((await read('/batches/'+approved[0].batch_id)).status,'APPROVED');
+  await shot('16-explicit-reset');
   assert.deepEqual(pages,[]);
+} catch (error) {
+  if (captures) {
+    await fs.mkdir(captures,{recursive:true});
+    await page.screenshot({path:path.join(captures,'failure.png')}).catch(() => {});
+  }
+  throw error;
 } finally {
   console.log('Match HTTP:',posted('/ingest/db-match').map(event=>event[2]).reduce((counts,status)=>
     ({...counts,[status]:(counts[status]??0)+1}),{}));

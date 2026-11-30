@@ -2,6 +2,7 @@ from io import BytesIO
 
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
+from pytest import raises
 
 from app.ingest.db_matching import MatchRequests
 from app.ingest.pipeline import run_preview
@@ -48,6 +49,18 @@ def test_db_match_reuses_read_only_result_and_converts_identical_duplicates(monk
     assert preview['auto_approve'] is False
     assert preview['sheets'][0]['records_total'] == 1
     assert preview['file']['meta']['conversion']['duplicate_examples'] == [{'row': 3, 'kept_row': 2}]
+
+
+def test_db_match_retry_recomputes_after_transient_failure():
+    requests = MatchRequests()
+
+    def unavailable():
+        raise RuntimeError('temporary connection failure')
+
+    with raises(RuntimeError, match='temporary connection failure'):
+        requests.run('same-request', unavailable)
+    assert requests.run('same-request', lambda: 'recovered') == 'recovered'
+    assert requests.run('same-request', unavailable) == 'recovered'
 
 
 def test_conflicting_product_duplicates_are_not_collapsed():

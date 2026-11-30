@@ -4,6 +4,8 @@
 
 Docker Desktop을 켜고 명령 프롬프트(`cmd.exe`)에서 실행한다. 보조 PC에서 기존 설치를 업데이트할 때 먼저 Git 상태를 확인한다.
 
+사용자별 Docker Desktop 설치 직후에는 명령 프롬프트를 다시 열어 `docker version`으로 서버 연결을 확인한다. `docker ps -a`와 `docker volume ls`에서 프로젝트 전용 컨테이너·볼륨을 식별하고 기존 볼륨은 보존한다.
+
 ```bat
 cd /d C:\chungpamo\decision-supporter-mvp
 git status --short --branch
@@ -22,6 +24,10 @@ pushd backend
 ..\.venv\Scripts\python.exe -m alembic upgrade 0011
 popd
 ```
+
+### Docker가 없는 Windows PC
+
+로컬 PostgreSQL이 이미 있다면 별도의 클러스터와 포트에 검증 전용 DB를 구성할 수 있다. 이번 검증에서는 PostgreSQL 17의 별도 포트 `55434`에서 백업·복구와 `0010 → 0011`을 확인했다. 루트 `.env`의 `DATABASE_URL`을 해당 DB로 지정하고 `alembic current`와 `GET /health`를 확인한다. 기존에 실행 중인 PostgreSQL은 DB와 포트, 권한, 백업 대상이 확인된 뒤 접근한다. 각 PC에서 인증 정보는 기존 로컬 설정을 보관한다.
 
 ## 루트 `.env`
 
@@ -83,6 +89,20 @@ npm.cmd --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 [서비스](http://127.0.0.1:5173) · [API 문서](http://127.0.0.1:8000/docs)
+
+## 원본 200개 브라우저 검증
+
+루트에서 실행한다. Edge와 프론트엔드 의존성, 실행 중인 백엔드·프론트엔드, 0011이 적용된 검증 전용 DB가 필요하다. 테스트는 브라우저에서 생성한 새 작업으로 업로드·승인한다. 보완 자료 경로는 [기존 원본 파일 manifest](contracts/examples/ingestion_e2e_source_manifest.json)를 만족하는 디렉터리다.
+
+```bat
+set "UPLOAD_E2E_WEB=http://127.0.0.1:5173"
+set "UPLOAD_E2E_API=http://127.0.0.1:8000"
+set "UPLOAD_E2E_SCREENSHOTS=.artifacts\upload-workspace-captures"
+set "UPLOAD_E2E_SUPPORT_DIR=.artifacts\ingestion-e2e-dataset"
+node tests\e2e\upload-workspace-browser.mjs
+```
+
+`UPLOAD_E2E_SUPPORT_DIR`을 비우면 원본 200개만 검증하고 예측·계획 입력 부족을 확인한다. 버튼 순서와 기존 승인 데이터의 충돌 조건은 [사용자 조작 및 화면 기록](docs/E2E_SERVICE_DEMO.md)을 참고한다.
 
 ## 최초 설치 시 한 번만
 

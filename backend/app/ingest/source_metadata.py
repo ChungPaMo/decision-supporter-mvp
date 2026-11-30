@@ -110,10 +110,15 @@ def linked_fields(workbook, selection):
                     yield key, value, f'{sheet.title}!{cells[i].coordinate}'
 
 
-def table_metadata(data, selection):
+def table_metadata(data, selection, *, full_table_link_only=False):
     values, locations, conflicts = {}, {}, set()
     with workbook_layout(data) as book:
-        entries = [*adjacent_fields(book[selection.sheet], selection), *linked_fields(book, selection)]
+        sheet = book[selection.sheet]
+        if full_table_link_only and not any(selection == area for area in detect_table_candidates(sheet, selection.source_sha256)):
+            return values, locations, []
+        entries = list(linked_fields(book, selection))
+        if not full_table_link_only:
+            entries[:0] = adjacent_fields(sheet, selection)
     for key, value, location in entries:
         if key in values and value != values[key]:
             conflicts.add(key)

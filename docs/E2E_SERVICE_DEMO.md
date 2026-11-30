@@ -1,6 +1,31 @@
-# 충파모 자료 넣기 · 문서 분류에서 DB 등록까지
+# 충파모 E2E · 자료 등록부터 What-if까지
 
-## 최신 검증 · 2026-11-30
+## 원본과 보완 자료의 조작 순서
+
+1. **자료 넣기 → 문서 분류**에서 원본 XLSX 200개를 업로드한 뒤 분류한다. **매핑 진행하기**를 누르면 **DB 매칭** 탭에서 표 탐지·열 추천·변환·검증이 실행된다. 진행 중 다른 탭으로 이동하거나 새로고침하면 결과가 이어진다.
+2. **사용자 확인 필요**에서 시트·표 범위, 원본 열, 추천 필드와 보류 사유를 확인한다. BOM 구성품 코드를 수동 지정하면 서버가 다시 검증한다. 승인 개정과 효력일이 없는 범위는 확인 대상으로 유지한다.
+3. 같은 작업의 **문서 분류**에서 [기존 보완 자료](../contracts/examples/ingestion_e2e_source_manifest.json)를 추가한다. **등록·승인 내역과 추가 자료**에서 `01_products.csv`, `02_materials.csv`를 먼저 각각 등록·승인한다. 이어 `03_bom.csv`, `04_inventory.csv`, `06_capacity_resources.csv`, `07_capacity_quantity_limits.csv`, `08_capacity_hours_budgets.csv`, `09_routing_steps.csv`를 의존 순서대로 등록·승인한다. 원본과 보완 마스터의 동일 코드에 값 차이가 있을 때는 승인 순서가 중요하다. 서비스를 통해 이미 승인한 값을 덮어쓰지 않는다.
+4. **매칭 완료 자료 등록·승인**에서 원본의 검증된 범위를 승인한다. 완료 원천 자료는 등록 이력에 남고, 판매 확정이나 유효 BOM·재고 근거가 부족한 원본 범위는 확인 대상으로 남는다.
+5. **판매 원장으로 월별 수요 만들기**에서 기존 `판매현황_2022.csv`부터 `판매현황_2026.csv`까지 선택한다. 변환 정책을 확인하고 **변환 미리보기 → 변환 이력 저장 · 배치 생성 → 배치 검토 → 승인**을 진행한다. `05_monthly_demand.csv`는 독립 대조용 정답이다.
+6. **수요 예측**에서 `2026-12-31`, 3개월을 선택해 실행한다. **이 예측으로 계획 세우기 → 미리보기 → 계획 계산하기**를 진행한다. 수요를 `×1.20`으로 조정하고 **이 조건으로 다시 계산 → 바꾼 결과 저장 → 기록에서 보기**로 저장 결과를 확인한다.
+
+![원본 200개 분류](assets/auxiliary-e2e-20261130/01-document-classification.png)
+![DB 매칭 진행](assets/auxiliary-e2e-20261130/02-matching-progress.png)
+![전체 검증 건수와 사용자 확인 필요](assets/auxiliary-e2e-20261130/03-default-review-results.png)
+![원본 범위와 BOM 수동 확인](assets/auxiliary-e2e-20261130/04-manual-review.png)
+![같은 작업에서 보완 기준정보 8종 승인](assets/auxiliary-e2e-20261130/09-support-approved.png)
+![원본 범위의 일괄 등록 및 승인](assets/auxiliary-e2e-20261130/06-registered-approved.png)
+![판매 원장 86,214행 변환 미리보기](assets/auxiliary-e2e-20261130/10-sales-transform.png)
+![월수요 498행 승인](assets/auxiliary-e2e-20261130/11-demand-approved.png)
+![3개월 수요예측](assets/auxiliary-e2e-20261130/12-forecast.png)
+![실제 엔진의 BASE 세 안 비교](assets/auxiliary-e2e-20261130/13-plan-comparison.png)
+![수요 20% 증가 What-if](assets/auxiliary-e2e-20261130/14-what-if.png)
+![저장된 What-if와 사용한 승인 자료](assets/auxiliary-e2e-20261130/15-plan-history.png)
+![명시적인 작업 결과 비우기](assets/auxiliary-e2e-20261130/16-explicit-reset.png)
+
+전체 브라우저 실행은 [실행 가이드](../RUN_GUIDE.md#원본-200개-브라우저-검증)를 따른다. 원본과 보완 자료의 성과는 [보조 PC 검증 보고서](AUXILIARY_WORKSPACE_VALIDATION_20261130.md)에 기록했다.
+
+## 원본 전용 기준 실행 · 2026-11-30
 
 원본 XLSX 200개를 업로드해 분류하고 DB 매칭을 실행했다. 총 590건 중 428건은 전체 범위가 검증됐고 124건은 사용자 확인이 필요했다. 38건은 등록 미지원이다. 확인 필요 124건 중 CRP 8건에서는 유효한 223행을 등록할 수 있다. 날짜가 맞지 않는 209행은 확인 대상으로 남는다. 사용자가 승인을 누른 뒤 원천 업무 자료 8,253행이 DB에서 조회됐다. [모델 비교와 업무 증거 검증](DB_MATCH_FINAL_VALIDATION_20261130.md)
 

@@ -45,6 +45,9 @@ class MatchRequests:
             try:
                 result.set_result(compute())
             except Exception as exc:
+                # Share the failure with current waiters, but let the next retry recompute.
+                with self._lock:
+                    del self._results[key]
                 result.set_exception(exc)
         return result.result()
 
