@@ -5,12 +5,14 @@ import hashlib
 import json
 import re
 
+from app.config import get_settings
 from app.ingest.mapping import ABSOLUTE_COLUMN, norm_header
 from app.ingest.parsing import FileError, col_letter
 from app.ingest.pipeline import (
     FieldMappingOut, FileOut, IssueOut, LocationOut, MappingHoldOut, PreviewOut, ReferenceRecordOut, SheetOut,
 )
 from app.ingest.reference_profiles import DATE_FIELDS, NUMBER_FIELDS, PROFILES, aliases
+from app.ingest.reference_learning import trained_anchor
 from app.ingest.source_metadata import table_metadata
 from app.ingest.xlsx_layout import parse_selected_xlsx
 
@@ -34,7 +36,7 @@ METRICS = {
 }
 
 
-def _schema_candidates(sheet, category, overrides):
+def _schema_candidates(sheet, category, overrides, *, learned=False):
     headers = {h.col: h for h in sheet.header if h.name}
     for p in PROFILES:
         if category and p.document != category:
@@ -75,6 +77,14 @@ def _schema_candidates(sheet, category, overrides):
             found[field] = candidates[0]
             used_overrides.add(field)
         else:
+            inference = None
+            if learned and len(p.required) >= 3 and len(missing := set(p.required) - found.keys()) == 1:
+                field, = missing
+                occupied = {h.col for h in [*found.values(), *buckets]}
+                if anchor := trained_anchor(sheet, field, p.document, occupied):
+                    header, digest = anchor
+                    found[field] = header
+                    inference = {'field': field, 'col': header.col, 'model_sha256': digest}
             if set(p.required) <= found.keys() and len({h.col for h in found.values()}) == len(found):
                 evidence = 0
                 if p.wide and 'metric' in found:
@@ -83,11 +93,18 @@ def _schema_candidates(sheet, category, overrides):
                     evidence = len(labels & METRICS[p.document])
                     if not evidence:
                         continue
-                yield (len(p.required), evidence, exact_count), p, found, buckets, used_overrides
+                yield (len(p.required), evidence, exact_count), p, found, buckets, used_overrides, inference
 
 
 def _schema(sheet, category, overrides):
     choices = sorted(_schema_candidates(sheet, category, overrides), key=lambda choice: choice[0], reverse=True)
+    if not choices and not overrides and get_settings().workbook_reference_model_enabled:
+        # Preview and batch recreation must discover the same scope, including when the caller omits a category.
+        if category and any(_schema_candidates(sheet, None, overrides)):
+            return None
+        candidates = [choice for choice in _schema_candidates(sheet, None, overrides, learned=True) if choice[-1]]
+        if len(candidates) == 1 and (not category or candidates[0][1].document == category):
+            return candidates[0][1:]
     if not choices or (len(choices) > 1 and choices[0][0] == choices[1][0]):
         return None
     return choices[0][1:]
@@ -151,7 +168,7 @@ def preview(parsed, category=None, overrides=None, data=None):
     schema = _schema(sheet, category, overrides or {})
     if schema is None:
         return None
-    profile, mapping, bucket_headers, user_fields = schema
+    profile, mapping, bucket_headers, user_fields, inference = schema
     area = parsed.table_selection
     records, issues = [], []
     provenance = {}
@@ -231,6 +248,9 @@ def preview(parsed, category=None, overrides=None, data=None):
                    meta={'reference_document': profile.document, 'reference_kind': profile.kind,
                          'planning_input': False, 'reference_provenance': provenance,
                          'reference_columns': [{'col': h.col, 'label': h.name} for h in sheet.header if h.name]})
+    if inference:
+        file.meta['reference_learning'] = inference
+    learned_field = inference['field'] if inference else None
     # CRP operation rows are independent source observations. Keep every rejected coordinate,
     # and allow only the clean rows to proceed through the existing explicit approval.
     if profile.kind == 'CAPACITY_OPERATION' and records and issues and all(i.code == 'REFERENCE_DATE_ORDER' for i in issues):
@@ -245,8 +265,9 @@ def preview(parsed, category=None, overrides=None, data=None):
         sheets=[SheetOut(name=sheet.name, status='HOLD' if holds else 'MAPPED', header_rows=sheet.header_rows,
             data_rows=len(sheet.rows), validated=not holds, error_rows=errors, valid_records=len(records),
             holds=holds, issues=issues, records=records,
-            mapping=[FieldMappingOut(field=f, col=h.col, header=h.name, review_required=False,
-                method='USER_OVERRIDE' if f in user_fields else 'ALIAS_STRONG') for f,h in mapping.items()],
+            mapping=[FieldMappingOut(field=f, col=h.col, header=h.name, review_required=f == learned_field,
+                method='USER_OVERRIDE' if f in user_fields else 'SUPERVISED_MODEL' if f == learned_field else 'ALIAS_STRONG')
+                for f,h in mapping.items()],
             unmapped_headers=[h.name for h in sheet.header if h.name and h not in mapping.values() and h not in bucket_headers])])
 
 

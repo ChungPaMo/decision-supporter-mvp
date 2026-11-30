@@ -3937,7 +3937,8 @@
             "enum": [
               "ALIAS_STRONG",
               "ALIAS_WEAK",
-              "USER_OVERRIDE"
+              "USER_OVERRIDE",
+              "SUPERVISED_MODEL"
             ],
             "title": "Method",
             "type": "string"

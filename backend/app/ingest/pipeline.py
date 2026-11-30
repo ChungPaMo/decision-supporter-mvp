@@ -46,7 +46,7 @@ class FieldMappingOut(BaseModel):
     field: str
     col: int
     header: str
-    method: Literal["ALIAS_STRONG", "ALIAS_WEAK", "USER_OVERRIDE"]
+    method: Literal["ALIAS_STRONG", "ALIAS_WEAK", "USER_OVERRIDE", "SUPERVISED_MODEL"]
     review_required: bool
 
 

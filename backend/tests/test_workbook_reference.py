@@ -65,3 +65,41 @@ def test_crp_keeps_valid_rows_and_records_excluded_dates():
     assert result.warning_count == len(excluded)
     assert all(issue.code == 'REFERENCE_ROW_EXCLUDED' and issue.location.row in excluded for issue in sheet.issues)
     assert all(row.values['date'] <= row.values['end_date'] for row in sheet.records)
+def test_trained_reference_fallback_recovers_one_required_column_with_source_witness(monkeypatch):
+    from pathlib import Path
+
+    from pytest import raises
+
+    from app.ingest import workbook_reference as reference
+    from app.ingest.parsing import FileError
+    from app.ingest.reference_learning import WEIGHTS_SHA256
+    from app.ingest.xlsx_layout import inspect_xlsx
+
+    name = 'BOM_2027-01.xlsx'
+    raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox' / name).read_bytes()
+    selected = inspect_xlsx(name, raw, None, 1, 1, 1, 1, detect_tables=True).table_candidates_by_sheet['Report'][0]
+    original_aliases = reference.aliases
+    monkeypatch.setattr(reference, 'aliases', lambda profile: {k:v for k,v in original_aliases(profile).items() if v != 'level'})
+    result = reference.preview_range(name, raw, selected, {})
+    assert result.status == 'READY_FOR_APPROVAL' and result.approval_required and not result.auto_approve
+    learned, = [field for field in result.sheets[0].mapping if field.method == 'SUPERVISED_MODEL']
+    assert learned.field == 'level' and learned.review_required and learned.col == selected.first_col
+    assert result.file.meta['reference_learning']['model_sha256'] == WEIGHTS_SHA256
+    settings = reference.get_settings().model_copy(update={'workbook_reference_model_enabled': False})
+    monkeypatch.setattr(reference, 'get_settings', lambda: settings)
+    with raises(FileError, match='원천 업무 스키마'):
+        reference.preview_range(name, raw, selected, {})
+
+
+def test_trained_anchor_holds_when_two_source_columns_show_same_type():
+    from pathlib import Path
+
+    from app.ingest.reference_learning import trained_anchor
+    from app.ingest.xlsx_layout import inspect_xlsx, parse_selected_xlsx
+
+    name = 'export (34).xlsx'
+    raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox' / name).read_bytes()
+    scopes = inspect_xlsx(name, raw, None, 1, 1, 1, 1, detect_tables=True).table_candidates_by_sheet
+    scope = next(area for group in scopes.values() for area in group)
+    sheet = parse_selected_xlsx(name, raw, scope).sheets[0]
+    assert trained_anchor(sheet, 'date', 'CRP', set()) is None
