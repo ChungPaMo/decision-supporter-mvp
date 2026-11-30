@@ -144,13 +144,14 @@ def recover_columns(mapping, preview, overrides, existing):
 
 
 def process_core(name, data, parsed, entity, master, dataset_id, settings, provider, match_mapping, external,
-                 overrides=None, default_unit=None, include_mapping=True, allow_partial=False):
+                 overrides=None, default_unit=None, include_mapping=True, allow_partial=False, *, layout=None):
     overrides = overrides or {}
     area = parsed.table_selection
     db_master = master.data if master else None
 
     def validate(picks):
-        return run_preview(name, data, entity, default_unit, picks, master=db_master, table_selection=area, parsed=parsed)
+        return run_preview(name, data, entity, default_unit, picks, master=db_master,
+                           table_selection=area, parsed=parsed, layout=layout)
 
     preview = validate(overrides)
     mapping = match_mapping(settings, provider, parsed, entity, dataset_id, master, overrides, False) if include_mapping else None
@@ -238,7 +239,8 @@ def _match_document(name, data, category, service, dataset_id, settings, provide
         try:
             external_for_table = external and (not scope or scope.sheet not in archives)
             return process_core(name, data, parsed, target, master, dataset_id, settings, provider, match_mapping,
-                                external_for_table, overrides, default_unit, include_mapping, allow_partial=entity is None)
+                                external_for_table, overrides, default_unit, include_mapping, allow_partial=entity is None,
+                                layout=workbook.layout if scope is not None and workbook else None)
         except FileError as exc:
             return [MatchTable(status='REVIEW', entity=target, table_selection=scope, reason=exc.message)]
 

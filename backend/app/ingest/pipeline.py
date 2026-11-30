@@ -280,7 +280,8 @@ def approved_subset(preview, specification, source_rows=None):
 
 def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", default_unit: str | None = None,
                 column_overrides: dict[str, str] | None = None, sheet: str | None = None, master: MasterData | None = None,
-                *, table_selection: XlsxTableSelection | None = None, parsed: ParsedFile | None = None) -> PreviewOut:
+                *, table_selection: XlsxTableSelection | None = None, parsed: ParsedFile | None = None,
+                layout=None) -> PreviewOut:
     """FileError 는 그대로 올라간다(API 가 변환). master 를 주면 승인된 제품 마스터와도 대조한다."""
     if entity not in ENTITIES:
         raise ValueError(f"지원하지 않는 entity: {entity}")
@@ -288,11 +289,12 @@ def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", defa
     if column_overrides and VALIDATED_ROWS in column_overrides:
         picks = {key: value for key, value in column_overrides.items() if key != VALIDATED_ROWS}
         full = run_preview(filename, data, entity, default_unit, picks, sheet, master,
-                           table_selection=table_selection, parsed=parsed)
+                           table_selection=table_selection, parsed=parsed, layout=layout)
         source_rows = None
         concurrent_conflicts = {f'EXISTING_{entity.upper()}_CONFLICT', 'EXISTING_NAME_CONFLICT'}
         if master is not None and any(issue.code in concurrent_conflicts for tab in full.sheets for issue in tab.issues):
-            original = run_preview(filename, data, entity, default_unit, picks, sheet, table_selection=table_selection, parsed=parsed)
+            original = run_preview(filename, data, entity, default_unit, picks, sheet,
+                                   table_selection=table_selection, parsed=parsed, layout=layout)
             source_rows = {record.location.row for tab in original.sheets for record in tab.records}
         return approved_subset(full, column_overrides[VALIDATED_ROWS], source_rows)
     if parsed is not None:
@@ -311,7 +313,7 @@ def run_preview(filename: str, data: bytes, entity: str = "monthly_demand", defa
         if table_selection:
             from app.ingest.business_conversion import prepare_table
 
-            ps, m = prepare_table(parsed, data, ps, entity, column_overrides, master)
+            ps, m = prepare_table(parsed, data, ps, entity, column_overrides, master, layout=layout)
             ps = apply_supplements(ps, m, column_overrides, entity)
             # Validators use absolute source column numbers for issues and row lookup.
             offset = table_selection.first_col - 1

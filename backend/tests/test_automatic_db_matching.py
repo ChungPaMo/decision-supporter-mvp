@@ -204,6 +204,24 @@ def test_original_workbook_keeps_archive_coordinates_but_does_not_offer_duplicat
     assert any(row['entity'] == 'workbook_reference' and row['status'] == 'MATCHED' for row in originals)
 
 
+def test_original_bom_matching_reuses_layout_for_official_and_reference_metadata(monkeypatch):
+    from app.ingest import source_metadata
+
+    name = 'BOM_2027-01.xlsx'
+    raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox' / name).read_bytes()
+
+    def unexpected_reopen(_):
+        raise AssertionError('Matching should reuse the layout during both metadata lookups')
+
+    monkeypatch.setattr(source_metadata, 'workbook_layout', unexpected_reopen)
+    with TestClient(app) as client:
+        response = client.post('/ingest/db-match', files={'file': (name, raw)}, data={'category': 'BOM'})
+    assert response.status_code == 200
+    results = response.json()['results']
+    assert any(row['entity'] == 'bom' and row['status'] == 'REVIEW' for row in results)
+    assert any(row['entity'] == 'workbook_reference' and row['status'] == 'MATCHED' for row in results)
+
+
 def test_archive_requires_identical_content_and_table_structure():
     raw = (Path(__file__).resolve().parents[2] / 'modules/file_classifier/samples/inbox/report (91).xlsx').read_bytes()
     with workbook_layout(raw) as book:

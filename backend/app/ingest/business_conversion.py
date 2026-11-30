@@ -35,7 +35,7 @@ def standard_quantity(amount, unit, target):
     return None
 
 
-def prepare_table(parsed, data, sheet, entity, overrides, master):
+def prepare_table(parsed, data, sheet, entity, overrides, master, *, layout=None):
     names = [norm_header(h.name or '') for h in sheet.header]
     route = business_table(names)
     if not route:
@@ -86,7 +86,7 @@ def prepare_table(parsed, data, sheet, entity, overrides, master):
     metadata, metadata_sources, metadata_conflicts = {}, {}, []
     if kind in ('flat_bom', 'hierarchy', 'block_bom', 'balance', 'physical'):
         metadata, metadata_sources, metadata_conflicts = table_metadata(
-            data, parsed.table_selection, full_table_link_only=kind == 'flat_bom')
+            data, parsed.table_selection, full_table_link_only=kind == 'flat_bom', layout=layout)
         if kind == 'flat_bom':
             release_labels = BOM_RELEASE.keys() | {'Material', '기준수량', '기준 단위', 'Base Qty (EA)'}
             metadata = {label: value for label, value in metadata.items() if label in release_labels}

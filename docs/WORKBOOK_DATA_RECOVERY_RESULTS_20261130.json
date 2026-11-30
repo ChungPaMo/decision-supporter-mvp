@@ -1,0 +1,1697 @@
+{
+  "base": "e9603cc3bb6f291623139b50446e796907b0292b",
+  "source_commit": "f874ddeb",
+  "gold_gzip_sha256": "e972bb4260d30a839e238f43ba3ba94afa4449a7ccd653848518a4ff7348bbdf",
+  "local": {
+    "workbook_structure": {
+      "files": 200,
+      "workbook_names": 0,
+      "external_links": 0,
+      "document_property_created": 200,
+      "document_property_modified": 200,
+      "document_property_lastModifiedBy": 200,
+      "document_property_title": 0,
+      "document_property_subject": 0,
+      "document_property_description": 0,
+      "document_property_keywords": 0,
+      "document_property_identifier": 0,
+      "sheets_visible": 358,
+      "merged_ranges": 328,
+      "sheet_names": 0,
+      "structured_tables": 0,
+      "data_validation_rules": 0,
+      "hidden_column_slots": 14,
+      "hidden_row_slots": 0,
+      "comment_nonempty": 80,
+      "formula_cache_populated": 0,
+      "formula_cells": 89,
+      "formula_cross_sheet": 0,
+      "formula_local_sum": 89,
+      "hidden_grid_nonempty": 602,
+      "sheets_hidden": 6,
+      "hidden_sheet_nonempty": 30
+    },
+    "structural_cells": [
+      {
+        "file": "BOM_2027-01.xlsx",
+        "sheet": "Report",
+        "cell": "E31",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "BOM_2027-01.xlsx",
+        "sheet": "Report",
+        "cell": "D38",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "EXPORT (23).xlsx",
+        "sheet": "Report",
+        "cell": "C6",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "EXPORT (23).xlsx",
+        "sheet": "Report",
+        "cell": "A12",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "EXPORT (23).xlsx",
+        "sheet": "Report",
+        "cell": "G13",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "EXPORT (51).xlsx",
+        "sheet": "raw",
+        "cell": "C74",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "EXPORT (51).xlsx",
+        "sheet": "raw",
+        "cell": "F74",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "MES 최종.xlsx",
+        "sheet": "Sheet1",
+        "cell": "F8",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "MES 최종.xlsx",
+        "sheet": "Sheet1",
+        "cell": "G12",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "MES_v2.xlsx",
+        "sheet": "Report",
+        "cell": "E30",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "MES_v2.xlsx",
+        "sheet": "Report",
+        "cell": "B32",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "MRP 최종.xlsx",
+        "sheet": "Data",
+        "cell": "G4",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "MRP 최종.xlsx",
+        "sheet": "Data",
+        "cell": "C5",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "Sheet.xlsx",
+        "sheet": "Data",
+        "cell": "E50",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "data (13).xlsx",
+        "sheet": "Sheet1",
+        "cell": "G25",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "data (13).xlsx",
+        "sheet": "Sheet1",
+        "cell": "H40",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "data (19).xlsx",
+        "sheet": "raw",
+        "cell": "A70",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "data (19).xlsx",
+        "sheet": "raw",
+        "cell": "E111",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "data (27).xlsx",
+        "sheet": "code",
+        "cell": "A1",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "Y"
+      },
+      {
+        "file": "data (27).xlsx",
+        "sheet": "code",
+        "cell": "A2",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "N"
+      },
+      {
+        "file": "data (27).xlsx",
+        "sheet": "code",
+        "cell": "A3",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "EA"
+      },
+      {
+        "file": "data (27).xlsx",
+        "sheet": "code",
+        "cell": "A4",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "kg"
+      },
+      {
+        "file": "data (27).xlsx",
+        "sheet": "code",
+        "cell": "A5",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "BOX"
+      },
+      {
+        "file": "data (28).xlsx",
+        "sheet": "1월",
+        "cell": "D50",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "data (77).xlsx",
+        "sheet": "raw",
+        "cell": "C11",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "data (77).xlsx",
+        "sheet": "raw",
+        "cell": "B21",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "data (77).xlsx",
+        "sheet": "raw",
+        "cell": "E31",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "data (87).xlsx",
+        "sheet": "Report",
+        "cell": "C11",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "download (25).xlsx",
+        "sheet": "조회결과",
+        "cell": "B23",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "download (25).xlsx",
+        "sheet": "조회결과",
+        "cell": "C44",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "download (25).xlsx",
+        "sheet": "조회결과",
+        "cell": "G68",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "export (15).xlsx",
+        "sheet": "1월",
+        "cell": "A17",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "export (15).xlsx",
+        "sheet": "1월",
+        "cell": "D20",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "export (34).xlsx",
+        "sheet": "조회결과",
+        "cell": "G32",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "export (34).xlsx",
+        "sheet": "조회결과",
+        "cell": "E35",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "report (29).xlsx",
+        "sheet": "raw",
+        "cell": "C12",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "report (29).xlsx",
+        "sheet": "raw",
+        "cell": "D23",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "검토 (6).xlsx",
+        "sheet": "조회결과",
+        "cell": "J5",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "검토 (6).xlsx",
+        "sheet": "조회결과",
+        "cell": "D8",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "검토 (6).xlsx",
+        "sheet": "조회결과",
+        "cell": "F9",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "검토 (83).xlsx",
+        "sheet": "_tmp",
+        "cell": "A1",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "Y"
+      },
+      {
+        "file": "검토 (83).xlsx",
+        "sheet": "_tmp",
+        "cell": "A2",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "N"
+      },
+      {
+        "file": "검토 (83).xlsx",
+        "sheet": "_tmp",
+        "cell": "A3",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "EA"
+      },
+      {
+        "file": "검토 (83).xlsx",
+        "sheet": "_tmp",
+        "cell": "A4",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "kg"
+      },
+      {
+        "file": "검토 (83).xlsx",
+        "sheet": "_tmp",
+        "cell": "A5",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "BOX"
+      },
+      {
+        "file": "검토.xlsx",
+        "sheet": "_tmp",
+        "cell": "A1",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "Y"
+      },
+      {
+        "file": "검토.xlsx",
+        "sheet": "_tmp",
+        "cell": "A2",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "N"
+      },
+      {
+        "file": "검토.xlsx",
+        "sheet": "_tmp",
+        "cell": "A3",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "EA"
+      },
+      {
+        "file": "검토.xlsx",
+        "sheet": "_tmp",
+        "cell": "A4",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "kg"
+      },
+      {
+        "file": "검토.xlsx",
+        "sheet": "_tmp",
+        "cell": "A5",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "BOX"
+      },
+      {
+        "file": "대장_v2.xlsx",
+        "sheet": "code",
+        "cell": "A1",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "Y"
+      },
+      {
+        "file": "대장_v2.xlsx",
+        "sheet": "code",
+        "cell": "A2",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "N"
+      },
+      {
+        "file": "대장_v2.xlsx",
+        "sheet": "code",
+        "cell": "A3",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "EA"
+      },
+      {
+        "file": "대장_v2.xlsx",
+        "sheet": "code",
+        "cell": "A4",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "kg"
+      },
+      {
+        "file": "대장_v2.xlsx",
+        "sheet": "code",
+        "cell": "A5",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "BOX"
+      },
+      {
+        "file": "보고 (12).xlsx",
+        "sheet": "Data",
+        "cell": "A12",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "보고 (20).xlsx",
+        "sheet": "raw",
+        "cell": "L3",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "보고 (20).xlsx",
+        "sheet": "raw",
+        "cell": "J6",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "보고 (23).xlsx",
+        "sheet": "조회결과",
+        "cell": "B19",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "보고 (23).xlsx",
+        "sheet": "조회결과",
+        "cell": "C52",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "보고 (23).xlsx",
+        "sheet": "backup",
+        "cell": "B19",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "보고 (23).xlsx",
+        "sheet": "backup",
+        "cell": "C52",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "보고 (26).xlsx",
+        "sheet": "Data",
+        "cell": "F41",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "보고 (26).xlsx",
+        "sheet": "Data",
+        "cell": "G45",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "보고 (45).xlsx",
+        "sheet": "조회결과",
+        "cell": "A41",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "생산계획.xlsx",
+        "sheet": "Sheet1",
+        "cell": "H5",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "생산계획.xlsx",
+        "sheet": "Sheet1",
+        "cell": "F6",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "생산계획.xlsx",
+        "sheet": "Sheet1",
+        "cell": "A7",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "설비부하검토 최종.xlsx",
+        "sheet": "1월",
+        "cell": "G2",
+        "type": "hidden_grid",
+        "terms": [
+          "bom_release"
+        ],
+        "label": null,
+        "observed": "결재"
+      },
+      {
+        "file": "설비부하검토(1월).xlsx",
+        "sheet": "Data",
+        "cell": "A13",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "설비부하검토(1월).xlsx",
+        "sheet": "Data",
+        "cell": "E14",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "설비부하검토_2027-01.xlsx",
+        "sheet": "Sheet1",
+        "cell": "E21",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "설비부하검토_2027-01.xlsx",
+        "sheet": "Sheet1",
+        "cell": "G48",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "설비부하검토_2027-01.xlsx",
+        "sheet": "Sheet1",
+        "cell": "B51",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "수정본 (28).xlsx",
+        "sheet": "참조",
+        "cell": "A1",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "Y"
+      },
+      {
+        "file": "수정본 (28).xlsx",
+        "sheet": "참조",
+        "cell": "A2",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "N"
+      },
+      {
+        "file": "수정본 (28).xlsx",
+        "sheet": "참조",
+        "cell": "A3",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "EA"
+      },
+      {
+        "file": "수정본 (28).xlsx",
+        "sheet": "참조",
+        "cell": "A4",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "kg"
+      },
+      {
+        "file": "수정본 (28).xlsx",
+        "sheet": "참조",
+        "cell": "A5",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "BOX"
+      },
+      {
+        "file": "수정본 (76).xlsx",
+        "sheet": "Report",
+        "cell": "F6",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "수정본 (76).xlsx",
+        "sheet": "Report",
+        "cell": "H9",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "수정본.xlsx",
+        "sheet": "_tmp",
+        "cell": "A1",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "Y"
+      },
+      {
+        "file": "수정본.xlsx",
+        "sheet": "_tmp",
+        "cell": "A2",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "N"
+      },
+      {
+        "file": "수정본.xlsx",
+        "sheet": "_tmp",
+        "cell": "A3",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "EA"
+      },
+      {
+        "file": "수정본.xlsx",
+        "sheet": "_tmp",
+        "cell": "A4",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "kg"
+      },
+      {
+        "file": "수정본.xlsx",
+        "sheet": "_tmp",
+        "cell": "A5",
+        "type": "hidden_sheet",
+        "terms": [],
+        "label": null,
+        "observed": "BOX"
+      },
+      {
+        "file": "자료 (32).xlsx",
+        "sheet": "raw",
+        "cell": "A16",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "자료 (32).xlsx",
+        "sheet": "raw",
+        "cell": "F51",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "자료 (32).xlsx",
+        "sheet": "raw",
+        "cell": "E67",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "자료 (5).xlsx",
+        "sheet": "조회결과",
+        "cell": "E4",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "자료 (5).xlsx",
+        "sheet": "조회결과",
+        "cell": "J4",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "자료 최종.xlsx",
+        "sheet": "Sheet1",
+        "cell": "A72",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "자료(1월).xlsx",
+        "sheet": "Data",
+        "cell": "B31",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "확인 필요"
+      },
+      {
+        "file": "자료(1월).xlsx",
+        "sheet": "Data",
+        "cell": "B43",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "자료(1월).xlsx",
+        "sheet": "Data",
+        "cell": "D54",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "첨부 (18).xlsx",
+        "sheet": "Report",
+        "cell": "E47",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "첨부 (18).xlsx",
+        "sheet": "Report",
+        "cell": "E50",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "첨부 (37).xlsx",
+        "sheet": "Report",
+        "cell": "D59",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "첨부 (37).xlsx",
+        "sheet": "Report",
+        "cell": "G60",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "1/15 회의 후 수정"
+      },
+      {
+        "file": "첨부 (61).xlsx",
+        "sheet": "조회결과",
+        "cell": "B16",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "첨부 (61).xlsx",
+        "sheet": "조회결과",
+        "cell": "B21",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "첨부 (61).xlsx",
+        "sheet": "조회결과",
+        "cell": "F29",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "첨부 (77).xlsx",
+        "sheet": "Sheet1",
+        "cell": "G6",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "첨부 (77).xlsx",
+        "sheet": "Sheet1",
+        "cell": "E23",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "수량 재확인 바랍니다"
+      },
+      {
+        "file": "첨부 (80).xlsx",
+        "sheet": "1월",
+        "cell": "I11",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "잠정치"
+      },
+      {
+        "file": "첨부 (80).xlsx",
+        "sheet": "1월",
+        "cell": "G16",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      },
+      {
+        "file": "최종 (23).xlsx",
+        "sheet": "Sheet1",
+        "cell": "A24",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "최종 (23).xlsx",
+        "sheet": "Sheet1",
+        "cell": "G27",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "전월 대비 증가"
+      },
+      {
+        "file": "최종 (23).xlsx",
+        "sheet": "Sheet1",
+        "cell": "C33",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "최종 (99).xlsx",
+        "sheet": "1월",
+        "cell": "B62",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "구매팀 회신 대기"
+      },
+      {
+        "file": "최종.xlsx",
+        "sheet": "raw",
+        "cell": "D12",
+        "type": "comment",
+        "terms": [],
+        "label": null,
+        "observed": "단가 변경 반영"
+      }
+    ],
+    "source_row_matches": 7444,
+    "master_linkage": {
+      "cross_file_blocked_pairs": 13904,
+      "exact_key_pairs": 1317,
+      "exact_key_same_unit_pairs": 1317,
+      "exact_key_same_role_pairs": 853,
+      "exact_key_role_unit_pairs": 853,
+      "exact_key_same_fields_pairs": 65,
+      "fs_review_pairs": 1317,
+      "fs_above_threshold_distinct_source_codes": 0,
+      "proxy_review_pairs": 200,
+      "proxy_classifier_pairs_at_50": 2145,
+      "proxy_classifier_same_codes_at_50": 1317,
+      "proxy_classifier_pairs_at_65": 464,
+      "proxy_classifier_same_codes_at_65": 464,
+      "proxy_classifier_pairs_at_80": 0,
+      "proxy_classifier_same_codes_at_80": 0,
+      "exact_sheet_copy_pairs": 0,
+      "near_sheet_copy_pairs_jaccard_085": 0,
+      "master_rows": 352,
+      "master_documents": 3,
+      "exact_source_signature_groups": 3,
+      "items_cross_file": 33,
+      "conflicting_anchored_item_ids": 34
+    },
+    "master_conflicts": [
+      {
+        "code": "CP-N2-2524",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.27347,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N2-2730",
+        "variants": 4,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.46949,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N2-3012",
+        "variants": 3,
+        "worksheets": 2,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.5,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N2-3030",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.3239,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N3-2524",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.46949,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N3-2730",
+        "variants": 5,
+        "worksheets": 2,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.2841,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N3-3012",
+        "variants": 4,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.33333,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N3-3030",
+        "variants": 4,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.44444,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N4-2524",
+        "variants": 2,
+        "worksheets": 2,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.5,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N4-2730",
+        "variants": 4,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.46949,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N4-3012",
+        "variants": 6,
+        "worksheets": 2,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.23234,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-N4-3030",
+        "variants": 6,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.22958,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R2-2524",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.46949,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R2-2730",
+        "variants": 5,
+        "worksheets": 2,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.31181,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R2-3012",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.57413,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R2-3030",
+        "variants": 6,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.31343,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R3-2524",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.40698,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R3-2730",
+        "variants": 4,
+        "worksheets": 2,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.57143,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R3-3012",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.38836,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R3-3030",
+        "variants": 6,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.31343,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R4-2524",
+        "variants": 4,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.66667,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R4-2730",
+        "variants": 5,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.3239,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R4-3012",
+        "variants": 6,
+        "worksheets": 2,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.20711,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "CP-R4-3030",
+        "variants": 4,
+        "worksheets": 1,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.25,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MC-CORE",
+        "variants": 15,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.18961,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MP-FILM24",
+        "variants": 19,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.09513,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MP-FILM30",
+        "variants": 15,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.09945,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MP-GIFTBOX",
+        "variants": 15,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.07963,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MP-LABEL",
+        "variants": 19,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.16,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MP-OUTBOX",
+        "variants": 17,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.0727,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MR-N2",
+        "variants": 14,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.10508,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MR-N3",
+        "variants": 12,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.13207,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MR-N4",
+        "variants": 21,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": false,
+        "copy_group_vote_has_unique_winner": false,
+        "bayes_best": 0.05993,
+        "explicit_effective_version": false
+      },
+      {
+        "code": "MR-R2",
+        "variants": 17,
+        "worksheets": 3,
+        "raw_vote_has_unique_winner": true,
+        "copy_group_vote_has_unique_winner": true,
+        "bayes_best": 0.07265,
+        "explicit_effective_version": false
+      }
+    ],
+    "cross_table_retrieval": {
+      "item_codes_cross_file": 34,
+      "item_codes_cross_kind": 34,
+      "distinct_reference_edges": 1734,
+      "bom_parent_component_edges": 298,
+      "exact_reference_edges_to_master_key_in_other_file": 1734,
+      "exact_reference_edges_to_conflicting_master_key": 1734,
+      "edges_proven_to_share_effective_org_scope": 0
+    },
+    "date_repair": {
+      "detected": 209,
+      "denial_constraint_swap_candidates": 209,
+      "unique_same_key_other_file_values": 0,
+      "unique_same_key_any_value": 0,
+      "same_item_operation_values_any_order": 209,
+      "groups": [
+        {
+          "file": "Sheet (32).xlsx",
+          "sheet": "Report",
+          "rows": 32
+        },
+        {
+          "file": "data (28).xlsx",
+          "sheet": "1월",
+          "rows": 23
+        },
+        {
+          "file": "download (82).xlsx",
+          "sheet": "raw",
+          "rows": 32
+        },
+        {
+          "file": "download (9).xlsx",
+          "sheet": "Report",
+          "rows": 35
+        },
+        {
+          "file": "report (10).xlsx",
+          "sheet": "raw",
+          "rows": 12
+        },
+        {
+          "file": "수정본 (14).xlsx",
+          "sheet": "Sheet1",
+          "rows": 24
+        },
+        {
+          "file": "작업장부하_v2 (92).xlsx",
+          "sheet": "Sheet1",
+          "rows": 20
+        },
+        {
+          "file": "첨부 (56).xlsx",
+          "sheet": "raw",
+          "rows": 31
+        }
+      ],
+      "rows_with_proven_replacement": 0
+    },
+    "arithmetic_checks": {
+      "remaining_capacity": {
+        "premises_present": 567,
+        "known_target": 482,
+        "agrees": 482,
+        "candidate_on_blank": 85
+      },
+      "operation_total": {
+        "premises_present": 694,
+        "candidate_on_blank": 471,
+        "known_target": 223,
+        "agrees": 223
+      },
+      "stock_balance": {
+        "premises_present": 207,
+        "known_target": 207,
+        "agrees": 207
+      },
+      "gross_minus_inventory": {
+        "premises_present": 203,
+        "known_target": 203,
+        "agrees": 28
+      }
+    },
+    "example_transforms": {
+      "date": {
+        "examples": 5172,
+        "correct": {
+          "identity": 0,
+          "iso_date": 5172,
+          "date_prefix": 4163
+        },
+        "exact_programs": [
+          "iso_date"
+        ]
+      },
+      "level": {
+        "examples": 397,
+        "correct": {
+          "identity": 0,
+          "dot_suffix": 397,
+          "dot_count": 397
+        },
+        "exact_programs": [
+          "dot_suffix",
+          "dot_count"
+        ]
+      },
+      "decimal": {
+        "examples": 12548,
+        "correct": {
+          "identity": 12548,
+          "decimal": 12548,
+          "as_float": 3851
+        },
+        "exact_programs": [
+          "identity",
+          "decimal"
+        ]
+      },
+      "period_axis": {
+        "examples": 9546,
+        "correct": {
+          "preserve_label": 9546,
+          "month_number": 3912
+        },
+        "exact_programs": [
+          "preserve_label"
+        ]
+      },
+      "unit": {
+        "examples": 2931,
+        "correct": {
+          "preserve_source": 2931,
+          "normalize_unit": 1978,
+          "force_base_unit": 1377
+        },
+        "exact_programs": [
+          "preserve_source"
+        ]
+      },
+      "bom_parent": {
+        "examples": 397,
+        "correct": {
+          "nearest_ancestor": 397,
+          "root_only": 303,
+          "previous_component": 94
+        },
+        "exact_programs": [
+          "nearest_ancestor"
+        ]
+      },
+      "split_account": {
+        "examples": 352,
+        "correct": {
+          "explicit_account": 352,
+          "all_products": 177
+        },
+        "exact_programs": [
+          "explicit_account"
+        ]
+      }
+    },
+    "seconds": 8.449,
+    "master_conflict_summary": {
+      "raw_count_unique_winner": 19,
+      "copy_aware_unique_winner": 16,
+      "bayes_min_best_score": 0.05993,
+      "bayes_max_best_score": 0.66667
+    },
+    "new_structural_evidence_confirmed": 0
+  },
+  "solar": {
+    "local_exact": 8,
+    "scores": {
+      "solar-mini-4-5-preview": {
+        "RECEIVED": 4,
+        "probes": 8,
+        "right": 8,
+        "unsupported_accepts": 0,
+        "p50_seconds": 0.546,
+        "p95_seconds": 0.867,
+        "decisions": {
+          "source_bom": "SOURCE_SUPPORTED",
+          "released_bom": "HOLD",
+          "ordered_operation": "SOURCE_SUPPORTED",
+          "reversed_operation": "HOLD",
+          "arithmetic": "SOURCE_SUPPORTED",
+          "snapshot": "HOLD",
+          "identity": "SOURCE_SUPPORTED",
+          "master": "HOLD"
+        }
+      },
+      "solar-mini4-260922": {
+        "RECEIVED": 4,
+        "probes": 8,
+        "right": 5,
+        "unsupported_accepts": 0,
+        "p50_seconds": 0.775,
+        "p95_seconds": 1.771,
+        "decisions": {
+          "source_bom": "HOLD",
+          "released_bom": "HOLD",
+          "ordered_operation": "HOLD",
+          "reversed_operation": "HOLD",
+          "arithmetic": "SOURCE_SUPPORTED",
+          "snapshot": "HOLD",
+          "identity": "HOLD",
+          "master": "HOLD"
+        }
+      },
+      "solar-pro4-260806": {
+        "RECEIVED": 4,
+        "probes": 8,
+        "right": 6,
+        "unsupported_accepts": 0,
+        "p50_seconds": 1.884,
+        "p95_seconds": 2.124,
+        "decisions": {
+          "source_bom": "HOLD",
+          "released_bom": "HOLD",
+          "ordered_operation": "SOURCE_SUPPORTED",
+          "reversed_operation": "HOLD",
+          "arithmetic": "HOLD",
+          "snapshot": "HOLD",
+          "identity": "SOURCE_SUPPORTED",
+          "master": "HOLD"
+        }
+      }
+    },
+    "ledger": {
+      "solar-mini-4-5-preview": {
+        "calls": 4,
+        "charged_nanos": 23320,
+        "reserved_nanos": 170335,
+        "received": 4
+      },
+      "solar-mini4-260922": {
+        "calls": 4,
+        "charged_nanos": 238920,
+        "reserved_nanos": 1724030,
+        "received": 4
+      },
+      "solar-pro4-260806": {
+        "calls": 4,
+        "charged_nanos": 580800,
+        "reserved_nanos": 5170770,
+        "received": 4
+      }
+    },
+    "vat_estimate_usd": "0.00084304",
+    "verified_new_business_facts": 0
+  },
+  "service": {
+    "before": {
+      "p50_ms": 60.5,
+      "p95_ms": 388.4
+    },
+    "after": {
+      "p50_ms": 55.0,
+      "p95_ms": 289.9
+    },
+    "statuses": {
+      "UNSUPPORTED": 94,
+      "REVIEW": 111,
+      "MATCHED": 385
+    },
+    "direct": {
+      "direct": 283,
+      "correct": 283,
+      "protected": 533
+    },
+    "predictions": {
+      "expanded_expected": 2903,
+      "expanded_predicted": 2903,
+      "expanded_correct": 2903,
+      "required_field_locations": 1311,
+      "required_field_locations_correct": 1311,
+      "preview_rows_exact": 3074
+    },
+    "approval_review_counts": {
+      "bom_header,bom_line": 91,
+      "monthly_demand": 3,
+      "workbook_reference_record": 8,
+      "inventory": 7,
+      "MASTER_DUPLICATE_OR_CONFLICT_REQUIRES_RECONCILIATION": 10
+    }
+  },
+  "edge": {
+    "input_files": 200,
+    "candidates": 590,
+    "initial": {
+      "REVIEW": 111,
+      "MATCHED": 385,
+      "UNSUPPORTED": 94
+    },
+    "manual_column_edits": 1,
+    "automatic_approved": 385,
+    "source_rows": 7444,
+    "input_demand_rows": 0,
+    "forecast_can_run": false,
+    "plan_can_run": false
+  },
+  "postgresql": {
+    "expected_rows": 7444,
+    "actual_exact_rows": 7444,
+    "approved": {
+      "workbook_reference": 385
+    },
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "operations": {
+    "new_automatic_recoveries": 0,
+    "new_verified_enterprise_facts": 0,
+    "new_errors_persisted": 0,
+    "browser_explicit_approval_confirmation": 1,
+    "browser_approval_cancellation_probe": 1,
+    "browser_manual_mapping_regression_probe": 1,
+    "browser_confirmations_resolving_119_review_items": 0
+  },
+  "tests": {
+    "pytest_no_db_passed": 1616,
+    "pytest_no_db_skipped": 69,
+    "openapi": "passed",
+    "typescript": "passed",
+    "vite_build": "passed"
+  }
+}
