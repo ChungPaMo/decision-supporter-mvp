@@ -189,7 +189,7 @@ def test_scope_and_stable_pagination(http):
     assert [connection.dataset_id for connection in snapshots] == [DATASET, DATASET, DATASET, LEGACY]
 
 
-@pytest.mark.parametrize('revision', ['0010', '0011'])
+@pytest.mark.parametrize('revision', ['0010', '0011', '0012'])
 def test_empty_and_unavailable(http, revision):
     client, setup, snapshots = http
     setup(revision=revision)
@@ -244,7 +244,7 @@ def test_storage_failures_are_not_empty_pages(http, monkeypatch, failure, status
     resolve.assert_called_once_with(DATASET)
 
 
-@pytest.mark.parametrize('revision', ['0010', '0011'])
+@pytest.mark.parametrize('revision', ['0010', '0011', '0012'])
 def test_mismatched_schema_is_not_unavailable(http, revision):
     client, setup, _ = http
     setup(revision=revision, present=False)

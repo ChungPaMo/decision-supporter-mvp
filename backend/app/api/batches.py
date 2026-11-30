@@ -9,6 +9,7 @@ POST /ingest/preview 는 저장 없이 검증만 하는 별도 API 로 그대로
 from __future__ import annotations
 
 from app.api.datasets import dataset_context
+from app.api.adaptive_mapping import memory_for
 from app.datasets import get_dataset_engine
 
 import datetime as dt
@@ -81,8 +82,10 @@ async def create_batch(
         except (ValueError, ValidationError):
             raise ApiError(422, ErrorCode.XLSX_RANGE_INVALID, '원본 SHA-256이 포함된 표 범위를 한 번 지정하세요.') from None
     data = await file.read(MAX_BYTES + 1)
+    memory = memory_for(request)
     rec = svc.create_batch(file.filename or "", data, entity=entity, default_unit=default_unit, column_overrides=overrides, sheet=sheet,
-                           source_type=source_type, source_note=source_note, created_by=created_by, table_selection=selection)
+                           source_type=source_type, source_note=source_note, created_by=memory.actor.subject if memory else created_by,
+                           table_selection=selection, mapping_memory=memory)
     return to_detail(rec)
 
 
@@ -109,20 +112,28 @@ def list_workbook_records(batch_id: uuid.UUID, svc: Service, limit: int = Query(
 
 
 @router.post("/batches/{batch_id}/revalidate", response_model=BatchDetail, summary="열 지정·기본 단위 변경 후 재검증 (원본은 불변)")
-def revalidate(batch_id: uuid.UUID, body: RevalidateRequest, svc: Service) -> BatchDetail:
-    return to_detail(svc.revalidate(batch_id, **body.model_dump(exclude_unset=True)))
+def revalidate(batch_id: uuid.UUID, body: RevalidateRequest, svc: Service, request: Request) -> BatchDetail:
+    return to_detail(svc.revalidate(batch_id, **body.model_dump(exclude_unset=True), mapping_memory=memory_for(request)))
 
 
 @router.post("/batches/{batch_id}/approve", response_model=BatchDetail,
              summary="명시적 승인 → 배치 entity 의 업무 테이블 반영 (한 트랜잭션)")
-def approve(batch_id: uuid.UUID, body: ApproveRequest, svc: Service) -> BatchDetail:
-    return to_detail(svc.approve(batch_id, approved_by=body.approved_by, expected_result_digest=body.expected_result_digest,
-                                 expected_source_sha256=body.expected_source_sha256))
+def approve(batch_id: uuid.UUID, body: ApproveRequest, svc: Service, request: Request) -> BatchDetail:
+    memory = memory_for(request)
+    if memory:
+        memory.actor.require('APPROVER')
+    return to_detail(svc.approve(batch_id, approved_by=memory.actor.subject if memory else body.approved_by,
+                                 expected_result_digest=body.expected_result_digest,
+                                 expected_source_sha256=body.expected_source_sha256, mapping_memory=memory))
 
 
 @router.post("/batches/{batch_id}/reject", response_model=BatchDetail, summary="반려 (최종 상태)")
-def reject(batch_id: uuid.UUID, body: RejectRequest, svc: Service) -> BatchDetail:
-    return to_detail(svc.reject(batch_id, rejected_by=body.rejected_by, reason=body.reason))
+def reject(batch_id: uuid.UUID, body: RejectRequest, svc: Service, request: Request) -> BatchDetail:
+    memory = memory_for(request)
+    if memory:
+        memory.actor.require('APPROVER')
+    return to_detail(svc.reject(batch_id, rejected_by=memory.actor.subject if memory else body.rejected_by,
+                                reason=body.reason, mapping_memory=memory))
 
 
 @router.get("/products", response_model=ProductPage, summary="승인된 제품 마스터 조회 (product_id 정확히 일치, q 는 품명 부분 일치)")

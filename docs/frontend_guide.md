@@ -252,6 +252,8 @@ CORS_ALLOW_ORIGINS=http://localhost:5173
 
 ## DB 매칭
 
+적응형 매핑을 활성화한 배포에서는 `GET /ingest/mapping-memory`로 기업의 승인 근거를 조회하고, 관리자는 `POST /ingest/mapping-memory/{event_id}/disable`로 근거를 비활성화할 수 있다. 화면의 작업 초기화와 별개다. [인증 및 검증 계약](ADAPTIVE_MAPPING.md)
+
 분류 결과와 원본을 `POST /ingest/db-match`에 전송한다. 파일별 `match_id`는 같은 작업에서 재전송하더라도 계산을 공유한다. 응답에는 발견한 표 수와 `MATCHED`, `REVIEW`, `UNSUPPORTED` 항목이 있다. 읽기 전용이며 등록·승인은 명시적으로 기존 배치 API를 호출해야 한다. 사용자 입력을 수정할 때에는 같은 API에 실제 범위·유형·열 지정으로 다시 검증을 요청한다.
 
 ### 원천 업무 자료

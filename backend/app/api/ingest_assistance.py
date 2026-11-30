@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.datasets import dataset_context
 from app.api.batches import get_service
+from app.api.adaptive_mapping import memory_for
 from app.api.upstage_dependency import Provider, require_unambiguous_opt_in
 from app.config import Settings, get_settings
 from app.ingest.db_matching import MatchReply, MatchRequests, match_document
@@ -44,9 +45,17 @@ Dataset = Annotated[str, Depends(dataset_context)]
 Config = Annotated[Settings, Depends(get_settings)]
 
 
-def recommend_for_request(settings, provider, parsed, entity, dataset_id, master, overrides, external_review):
-    reply = mapping_evidence(settings, provider, parsed, entity, dataset_id, master, overrides, external_review)
-    return apply_table_policy(parsed, reply, overrides)
+def recommend_for_request(settings, provider, parsed, entity, dataset_id, master, overrides, external_review, *, memory=None):
+    def suggest(external):
+        reply = mapping_evidence(settings, provider, parsed, entity, dataset_id, master, overrides, external)
+        return apply_table_policy(parsed, reply, overrides)
+
+    if not memory:
+        return suggest(external_review)
+    local, complete = memory.recommend(parsed, suggest(False), overrides)
+    if not external_review or complete:
+        return local
+    return suggest(True)
 
 
 def mapping_evidence(settings, provider, parsed, entity, dataset_id, master, overrides, external_review):
@@ -168,7 +177,7 @@ async def mapping_suggestions(request: Request, dataset_id: Dataset, master: Mas
         selection = await parse_table_selection(request, table_selection)
         parsed = await run_in_threadpool(parse_analysis_file, file.filename or '', data, selection)
         return await run_in_threadpool(recommend_for_request, settings, provider, parsed, entity, dataset_id, master,
-                                       overrides, external_review)
+                                       overrides, external_review, memory=memory_for(request))
     except FileError as exc:
         raise file_error(exc) from None
 
@@ -226,7 +235,7 @@ async def classified_mapping(request: Request, dataset_id: Dataset, master: Mast
         if selected is None and overrides:
             raise HTTPException(422, {'code': 'BAD_COLUMN_OVERRIDES', 'message': 'Choose an entity before specifying columns.'})
         mapping = await run_in_threadpool(recommend_for_request, settings, provider, parsed, selected, dataset_id,
-                                         master, overrides, external_review) if selected else None
+                                         master, overrides, external_review, memory=memory_for(request)) if selected else None
         return ClassifiedMappingReply(dataset_id=dataset_id, source_sha256=parsed.sha256, classification=classification,
             selected_entity=selected, selection_method='USER_SELECTION' if entity else 'CLASSIFIER_RECOMMENDATION' if selected else 'REQUIRED',
             mapping=mapping, next_action='REVIEW_MAPPING' if selected else 'SELECT_ENTITY_OR_TRANSFORM')
@@ -259,11 +268,13 @@ async def db_match(request: Request, dataset_id: Dataset, settings: Config, prov
     if len(data) > MAX_BYTES:
         raise HTTPException(413, {'code': 'FILE_TOO_LARGE', 'message': 'At most 10 MiB per document.'})
     service = get_service(dataset_id) if settings.persistence != 'disabled' else None
+    memory = memory_for(request)
+    recommender = partial(recommend_for_request, memory=memory) if memory else recommend_for_request
     compute = partial(match_document, name, data, category, service, dataset_id, settings, provider,
-                      recommend_for_request, external, selection, entity,
+                      recommender, external, selection, entity,
                       overrides, default_unit, include_mapping)
     try:
-        if match_id:
+        if match_id and not memory:
             key = (dataset_id, match_id, name, sha256(data).hexdigest(), category, external, settings.persistence,
                    selection.model_dump_json() if selection else None, entity, tuple(sorted(overrides.items())),
                    default_unit, include_mapping)

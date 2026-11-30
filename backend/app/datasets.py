@@ -68,20 +68,30 @@ def get_dataset_engine(dataset_id):
 
 class DatasetRepository:
     def __init__(self,database):self.database=database
-    def list(self):
+    def list(self, *, organization=None):
+        query = 'SELECT dataset_id,dataset_name,description,source_type,status,created_at,created_by FROM public.dataset'
+        if organization is not None:
+            query += ' JOIN public.adaptive_workspace USING(dataset_id) WHERE organization=:organization'
         with self.database.connect() as c:
-            return [DatasetDetail.model_validate(r) for r in c.execute(text('SELECT dataset_id,dataset_name,description,source_type,status,created_at,created_by FROM public.dataset ORDER BY dataset_id')).mappings()]
+            return [DatasetDetail.model_validate(r) for r in c.execute(text(query+' ORDER BY dataset_id'),
+                                                                      {'organization': organization}).mappings()]
     def get(self,id):
         check_id(id)
         return next((r for r in self.list() if r.dataset_id==id),None)
-    def create(self,request):
+    def create(self,request, *, organization=None):
         try:
             with self.database.begin() as c:
                 c.execute(text('SELECT pg_advisory_xact_lock(880008)'))
                 if c.execute(text('SELECT 1 FROM public.dataset WHERE dataset_id=:d'),{'d':request.dataset_id}).scalar():
+                    if organization is not None and not c.execute(text('''SELECT 1 FROM public.adaptive_workspace
+                        WHERE dataset_id=:d AND organization=:org'''), {'d':request.dataset_id, 'org':organization}).scalar():
+                        raise ApiError(404,ErrorCode.DATASET_NOT_FOUND,'Dataset not found.')
                     raise ApiError(409,ErrorCode.DATASET_EXISTS,'Dataset ID already exists.')
                 provision_schema(c,request.dataset_id)
                 c.execute(text('''INSERT INTO public.dataset(dataset_id,dataset_name,description,source_type,schema_name)
                     VALUES(:dataset_id,:dataset_name,:description,:source_type,:schema)'''),{**request.model_dump(),'schema':schema_for(request.dataset_id)})
+                if organization is not None:
+                    c.execute(text('INSERT INTO public.adaptive_workspace(dataset_id,organization) VALUES(:dataset,:org)'),
+                              {'dataset':request.dataset_id,'org':organization})
             return self.get(request.dataset_id)
         except IntegrityError:raise ApiError(409,ErrorCode.DATASET_EXISTS,'Dataset ID or schema already exists.') from None

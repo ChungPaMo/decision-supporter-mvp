@@ -185,7 +185,7 @@ class BatchService:
     def create_batch(self, filename: str, data: bytes, *, entity: str = "monthly_demand", default_unit: str | None = None,
                      column_overrides: dict | None = None, sheet: str | None = None, source_type: str = SourceType.CLIENT_UPLOAD.value,
                      source_note: str | None = None, created_by: str | None = None,
-                     table_selection: XlsxTableSelection | None = None) -> BatchRecord:
+                     table_selection: XlsxTableSelection | None = None, mapping_memory=None) -> BatchRecord:
         if entity not in BATCH_ENTITIES:
             raise ApiError(422, ErrorCode.UNSUPPORTED_ENTITY, f"지원하는 entity: {list(BATCH_ENTITIES)}")
         if source_type not in {s.value for s in SourceType}:
@@ -212,6 +212,8 @@ class BatchService:
                 if dup is not None:
                     raise self._duplicate_error(dup, rec)
                 tx.insert_batch(rec, data)
+                if mapping_memory:
+                    mapping_memory.record_batch(tx.c, rec, data, 'STAGED')
         except ApiError as exc:
             if exc.code != ErrorCode.DUPLICATE_UPLOAD or not isinstance(exc.__cause__, DuplicateBatchError) or rec is None:
                 raise
@@ -274,7 +276,7 @@ class BatchService:
     # ------------------------------------------------------------ 사용자 수정 → 재검증
     def revalidate(self, batch_id: uuid.UUID, *, expected_version: int, column_overrides: dict | None = None,
                    default_unit: str | None | _Setting = _Setting.OMITTED,
-                   sheet: str | None | _Setting = _Setting.OMITTED) -> BatchRecord:
+                   sheet: str | None | _Setting = _Setting.OMITTED, mapping_memory=None) -> BatchRecord:
         """Revalidate the stored file. Omitted sheet and unit retain the settings on the locked row."""
         with self._tx() as tx:
             b = self._locked(tx, batch_id)
@@ -291,17 +293,21 @@ class BatchService:
             if evidence and (default_unit is not None or column_overrides or sheet is not None):
                 raise ApiError(409, ErrorCode.TRANSFORM_BLOCKED, 'Transformed output columns are fixed; review a new transformation to change policy.')
             self._verify_transformation(tx, b, evidence)
-            preview = self._run(tx, b.source_name, tx.get_file(batch_id), b.entity, default_unit, column_overrides, sheet,
+            raw = tx.get_file(batch_id)
+            preview = self._run(tx, b.source_name, raw, b.entity, default_unit, column_overrides, sheet,
                                 self._stored_selection(b))
             digest = result_digest(preview, self._settings(default_unit, column_overrides, sheet))
-            return tx.update_validation(batch_id, ValidationUpdate(
+            updated = tx.update_validation(batch_id, ValidationUpdate(
                 status=preview.status, default_unit=default_unit, column_overrides=column_overrides or {}, sheet_filter=sheet,
                 blocking_error_count=preview.blocking_error_count, warning_count=preview.warning_count,
                 result_digest=digest, validation_result=snapshot(preview)))
+            if mapping_memory:
+                mapping_memory.record_batch(tx.c, updated, raw, 'REVALIDATED', transformed=evidence is not None)
+            return updated
 
     # ------------------------------------------------------------ 승인
     def approve(self, batch_id: uuid.UUID, *, approved_by: str | None, expected_result_digest: str,
-                expected_source_sha256: str | None = None) -> BatchRecord:
+                expected_source_sha256: str | None = None, mapping_memory=None) -> BatchRecord:
         actor = _check_actor(approved_by, "승인자")
         with self._tx() as tx:
             b = self._locked(tx, batch_id)
@@ -318,9 +324,11 @@ class BatchService:
                 raise ApiError(409, ErrorCode.RESULT_CHANGED, "화면에서 본 검증 결과와 현재 결과가 다릅니다. 다시 조회한 뒤 확인하고 승인하세요.",
                                {"current_result_digest": b.result_digest})
             # 저장된 원본과 검증 당시의 범위로 결과를 다시 계산한다.
-            self._verify_transformation(tx, b, tx.transformation_for_batch(batch_id))
+            evidence = tx.transformation_for_batch(batch_id)
+            self._verify_transformation(tx, b, evidence)
             settings = self._settings(b.default_unit, b.column_overrides, b.sheet_filter)
-            preview = self._run(tx, b.source_name, tx.get_file(batch_id), b.entity, b.default_unit, b.column_overrides,
+            raw = tx.get_file(batch_id)
+            preview = self._run(tx, b.source_name, raw, b.entity, b.default_unit, b.column_overrides,
                                 b.sheet_filter, self._stored_selection(b))
             if preview.status != BatchStatus.READY_FOR_APPROVAL.value or result_digest(preview, settings) != b.result_digest:
                 raise ApiError(409, ErrorCode.RESULT_CHANGED,
@@ -336,7 +344,10 @@ class BatchService:
             written = commit(tx, batch_id, actor, records)
             if written != len(records):                   # 방어: 어긋나면 예외 → 전체 롤백
                 raise RepositoryError(f"expected {len(records)} rows, wrote {written}")
-            return tx.get_batch(batch_id)
+            approved = tx.get_batch(batch_id)
+            if mapping_memory:
+                mapping_memory.record_batch(tx.c, approved, raw, 'APPROVED', transformed=evidence is not None)
+            return approved
 
     @staticmethod
     def _verify_transformation(tx, batch, evidence):
@@ -392,7 +403,7 @@ class BatchService:
         return tx.insert_monthly_demand(batch_id, [DemandRow(r.product_id, r.period, Decimal(r.demand_qty), r.unit) for r in records])
 
     # ------------------------------------------------------------ 반려
-    def reject(self, batch_id: uuid.UUID, *, rejected_by: str | None, reason: str | None) -> BatchRecord:
+    def reject(self, batch_id: uuid.UUID, *, rejected_by: str | None, reason: str | None, mapping_memory=None) -> BatchRecord:
         actor = _check_actor(rejected_by, "반려자")
         if not reason or not reason.strip():
             raise ApiError(422, ErrorCode.REJECT_REASON_REQUIRED, "반려 사유를 입력하세요.")
@@ -402,7 +413,10 @@ class BatchService:
                 raise ApiError(409, ErrorCode.ALREADY_APPROVED, "승인된 배치는 반려할 수 없습니다.", {"status": b.status})
             if b.status == BatchStatus.REJECTED.value:
                 raise ApiError(409, ErrorCode.BATCH_REJECTED, "이미 반려된 배치입니다.", {"status": b.status})
-            return tx.mark_rejected(batch_id, actor, reason.strip()[:500])
+            rejected = tx.mark_rejected(batch_id, actor, reason.strip()[:500])
+            if mapping_memory:
+                mapping_memory.record_batch(tx.c, rejected, tx.get_file(batch_id), 'REJECTED')
+            return rejected
 
     @staticmethod
     def _locked(tx: BatchTx, batch_id: uuid.UUID) -> BatchRecord:

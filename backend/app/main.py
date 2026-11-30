@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.batches import router as batches_router
+from app.api.adaptive_mapping import router as adaptive_mapping_router
 from app.api.exports import router as exports_router
 from app.api.forecasts import router as forecasts_router
 from app.api.forecasts import history_router as forecast_history_router
@@ -33,6 +34,7 @@ app.include_router(ingest_assistance_router)
 app.include_router(ingest_history_router)
 app.include_router(integrations_router)
 app.include_router(batches_router)
+app.include_router(adaptive_mapping_router)
 app.include_router(scheduled_receipts_router)
 app.include_router(datasets_router)
 app.include_router(plan_executions_router)
