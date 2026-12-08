@@ -1,0 +1,197 @@
+.helpLibrary {
+  padding: 24px;
+}
+.helpLibrary label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+.helpLibrary input,
+.helpDialog textarea {
+  width: 100%;
+  border: 1px solid #acbfc0;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  background: white;
+}
+.helpColumns {
+  display: grid;
+  grid-template-columns: minmax(210px, 32%) 1fr;
+  gap: 28px;
+  margin-top: 20px;
+}
+.helpColumns nav,
+.helpPrompts {
+  display: grid;
+  gap: 8px;
+}
+.helpColumns nav button,
+.helpPrompts button {
+  background: #f6faf9;
+  border: 1px solid #d1dedb;
+  border-radius: 8px;
+  text-align: left;
+  padding: 10px 14px;
+  color: #213e40;
+}
+.helpColumns nav button[aria-current] {
+  border-color: #14746f;
+}
+.helpColumns nav strong,
+.helpColumns nav span {
+  display: block;
+}
+.helpColumns nav span,
+.helpArticle small,
+.helpReply small {
+  font-size: 0.83rem;
+  color: #496362;
+}
+.helpArticle li {
+  margin-bottom: 12px;
+}
+.helpArticle ol {
+  padding-left: 22px;
+}
+.helpArticle {
+  line-height: 1.65;
+  margin-bottom: 18px;
+}
+.helpLauncher {
+  position: fixed;
+  right: 18px;
+  bottom: 12px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #155e60;
+  color: white;
+  border: 0;
+  border-radius: 24px;
+  padding: 10px 18px;
+  box-shadow: 0 3px 12px #173c402c;
+}
+.workspace main {
+  padding-bottom: 80px;
+}
+.helpDialog {
+  position: fixed;
+  inset: auto 12px 12px auto;
+  margin: 0;
+  width: min(392px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid #b8cfcb;
+  border-radius: 16px;
+  color: #193238;
+  box-shadow: 0 12px 48px #15363730;
+}
+.helpDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.helpDialog::backdrop {
+  background: #142b301a;
+}
+.helpDialog header,
+.helpDialog form div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.helpDialog header {
+  background: #155e60;
+  color: white;
+  padding: 12px 16px;
+}
+.helpDialog header strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.helpDialog header button {
+  background: transparent;
+  color: white;
+  border: 0;
+  font-size: 20px;
+  min-width: 32px;
+}
+.helpContent {
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.helpDialog form {
+  border-top: 1px solid #d4dfdf;
+  padding: 12px;
+}
+.helpDialog form div {
+  justify-content: space-between;
+}
+.helpDialog textarea {
+  resize: vertical;
+  max-height: 120px;
+}
+.myQuestion,
+.helpReply {
+  padding: 10px 14px;
+  border-radius: 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.myQuestion {
+  background: #d6eeeb;
+  margin-left: 36px;
+}
+.helpReply {
+  background: #f2f5f5;
+  margin-right: 16px;
+}
+.helpLink {
+  border: 0;
+  background: transparent;
+  color: #116463;
+  text-decoration: underline;
+  padding: 5px;
+}
+.helpPrompts {
+  margin-top: 14px;
+}
+.helpQuestion {
+  border: 1px solid #97afaf;
+  border-radius: 50%;
+  background: white;
+  color: #234746;
+  width: 28px;
+  height: 28px;
+  font-weight: bold;
+}
+.helpDialog button:focus-visible,
+.helpLauncher:focus-visible,
+.helpQuestion:focus-visible {
+  outline: 3px solid #ebad47;
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .helpColumns {
+    grid-template-columns: 1fr;
+  }
+  .helpLibrary {
+    padding: 14px;
+  }
+  .helpDialog {
+    inset: auto 8px 8px auto;
+    width: calc(100vw - 16px);
+  }
+  .helpColumns nav {
+    max-height: 210px;
+    overflow: auto;
+  }
+  .helpLauncher {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+}

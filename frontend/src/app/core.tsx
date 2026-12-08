@@ -3,13 +3,14 @@ import { ReactNode, useEffect, useState } from 'react';
 import { BatchStatus, Entity } from '../types/api';
 import { ForecastExecutionSummary } from '../types/engine';
 
-export type PageId = 'home' | 'ingest' | 'forecast' | 'plan' | 'history';
+export type PageId = 'home' | 'ingest' | 'forecast' | 'plan' | 'history' | 'help';
 export const PAGES: Array<{ id: PageId; label: string; icon: IconName; hint: string }> = [
   { id: 'home', label: '홈', icon: 'home', hint: '지금 상태와 할 일' },
   { id: 'ingest', label: '자료 넣기', icon: 'upload', hint: '파일을 올려 승인까지' },
   { id: 'forecast', label: '수요 예측', icon: 'trend', hint: '승인된 자료로 예측' },
   { id: 'plan', label: '생산계획', icon: 'calendar', hint: '세 안 계산과 비교' },
   { id: 'history', label: '기록', icon: 'clock', hint: '자료·예측·계획 이력' },
+  { id: 'help', label: '도움말', icon: 'file', hint: '사용법과 자주 묻는 질문' },
 ];
 
 export interface Route { page: PageId; params: Record<string, string> }

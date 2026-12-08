@@ -1,6 +1,7 @@
-import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../services/api';
 import { go, Icon, PageId, PAGES } from './core';
+import {HelpContext} from './helpContext';
 import { Stage } from './data';
 
 const SIDE_KEY = 'chungpamo.sidebar.collapsed';
@@ -30,6 +31,7 @@ function useHealth(): [Health, () => void] {
 export default function Shell({ page, flow, attention, children }: { page: PageId; flow: Stage[]; attention: boolean; children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(SIDE_KEY) === '1'; } catch { return false; } });
   const [health, recheck] = useHealth();
+  const help = useContext(HelpContext);
   const current = PAGES.find((p) => p.id === page)!;
   const toggle = () => setCollapsed((value) => { try { localStorage.setItem(SIDE_KEY, value ? '0' : '1'); } catch { /* 기억은 선택 사항 */ } return !value; });
   return <div className={`shell${collapsed ? ' collapsed' : ''}`}>
@@ -50,7 +52,7 @@ export default function Shell({ page, flow, attention, children }: { page: PageI
     <div className="workspace">
       <header className="topbar">
         <button type="button" className="iconbtn" onClick={toggle} aria-label={collapsed ? '메뉴 펴기' : '메뉴 접기'} aria-expanded={!collapsed} title={collapsed ? '메뉴 펴기' : '메뉴 접기'}><Icon name="menu" /></button>
-        <h1>{current.label}</h1>
+        <h1>{current.label}</h1><button className="helpQuestion" aria-label="현재 페이지 도움말" onClick={()=>help.open('guide')}>?</button>
         <nav className="flow" aria-label="진행 단계">{flow.map((stage, i) => <Fragment key={stage.id}>{i > 0 && <span className="sep" />}
           <button type="button" className={stage.state} onClick={() => go(stage.id)} title={`${stage.label}: ${stage.note}`}>
             <b>{stage.state === 'done' ? <Icon name="check" /> : i + 1}</b><strong>{stage.label}</strong><span className="note">{stage.note}</span></button></Fragment>)}</nav>

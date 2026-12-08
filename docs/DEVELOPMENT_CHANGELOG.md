@@ -3042,3 +3042,26 @@ main 7e86038에서 시작했다. 부분 처리 표를 검토 목록에 유지하
 **관련 자료**
 
 - [등록 정책·결과](WORKBOOK_SCHEMA_FIRST_IMPORT_20261130.md) · [원본·신규 SQL 집계](WORKBOOK_SCHEMA_FIRST_IMPORT_RESULTS_20261130.json) · [사용자 흐름과 실제 화면](E2E_SERVICE_DEMO.md)
+
+### 2026-12-08 — 페이지별 도움말과 AI 도우미
+
+**Git**
+
+- 시작 `b1ee051` · 브랜치 `feature/help-ai-assistant` · 완료 커밋 제목 `feat: add contextual help and grounded Solar assistant`
+
+**작업 목적과 구현**
+
+- 같은 매뉴얼에서 화면별 안내를 찾고 질문 당시 선택한 배치·예측·계획을 설명하도록 했다. 우측 하단 도우미와 매뉴얼 검색은 업무 입력 상태를 공유하거나 수정할 필요 없이 사용할 수 있다.
+
+**검증 결과**
+
+- Windows Edge에서 화면과 탭별 안내, 파일·검색어 복원, 선택한 예측의 재조회, 기준 계획·변경안 판정, 작업 전환, 장애 시 로컬 안내를 확인했다. FastAPI와 실제 Solar를 연결했고 업무 조회는 고정 응답을 사용했다.
+- 비DB pytest 1,633 통과·69 건너뜀. TypeScript와 Vite 빌드 통과.
+
+**기술적 결정과 남은 문제**
+
+- 공개 매뉴얼 질문만 Solar에 연결하고 수치 해석은 기존 작업 화면의 범위에서 처리한다. 인증 계층을 도입하면 조직·계정 전환과 접근 거부를 추가로 검증해야 한다.
+
+**관련 자료**
+
+- [사용 순서·화면 캡처·재현](HELP_ASSISTANT_20261208.md)

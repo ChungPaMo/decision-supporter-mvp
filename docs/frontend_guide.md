@@ -1,5 +1,7 @@
 # 프론트엔드 연동 안내
 
+`POST /help/answer`는 매뉴얼 항목 `section`과 질문 목적 `intent` (`steps`, `meaning`, `trouble`), 일치하는 매뉴얼 문단 번호 `evidence`를 받아 같은 문서 버전의 답변과 출처를 반환한다. `mode=solar`는 Solar가 원문에서 선택한 안내, `mode=manual`은 로컬 안내다. 화면 결과는 기존 작업 범위 조회를 사용한다.
+
 2026-11-25 통합 후속은 원본 SHA로 중복과 승인 대상을 확인하는 흐름, 재검증 필드의 생략·`null`, 명시적 계획 기간·부모 범위, Health 503을 정리했다. C02 승인 입고 조회는 구현되어 TestClient와 SQL 대역을 통해 검증했다. [프론트엔드 후속 계약과 예시](FRONTEND_BACKEND_CONTRACT_FOLLOWUP_20261125.md)
 
 `/ingest/ai-mapping-review`와 `/ingest/ai-document-analysis`는 합성 파일 전용 선택형 검토 API다. 화면 연동 시 기존 추천과 검토 후보를 각각 표시하고, 사용자가 확정한 매핑만 기존 변환·저장 흐름에 전달한다. 필드와 응답 상태는 [Upstage 검토 API 인계](UPSTAGE_BACKEND_INTEGRATION_20261124.md#프론트엔드-연동)를 따른다.

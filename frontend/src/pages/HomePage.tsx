@@ -1,5 +1,6 @@
+import {useHelpView} from '../app/helpContext';
 import { useMemo, useState } from 'react';
-import { Empty, FeasSt, go, Icon, monthLabel, num, pctText, shortMonth } from '../app/core';
+import { Empty, FEAS, FeasSt, go, Icon, monthLabel, num, pctText, shortMonth } from '../app/core';
 import { alerts, demandOf, loadGrid, nextAction, Overview, sumMonth, summarizePlan } from '../app/data';
 import { C, HeatLegend, Legend, LineChart, LoadMap, Num } from '../app/widgets';
 
@@ -53,6 +54,7 @@ export default function HomePage({ overview }: { overview: Overview; onReload: (
     return { name, verb, tone, cover };
   })();
 
+  useHelpView('home',()=>({section:'start',summary:overview.problems.length?'현재 작업 현황을 모두 조회하지 못했습니다. 시스템 상태를 확인하세요.':`현재 작업의 승인 배치 ${overview.batches.filter(b=>b.status==='APPROVED').length}건. ${picked?picked.plan.label+' · '+(FEAS[picked.plan.feasibility]?.label??picked.plan.feasibility):'홈에서 확인할 계획이 없습니다.'}`}));
   return <>
     {lead && tightest && picked ? <section className={`lead ${lead.tone}`} aria-label="지금 막히는 곳">
       <h2>{shortMonth(tightest.month)}, <mark>{lead.name}</mark>{josa(lead.name, '이', '가')} {lead.verb}</h2>

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import HelpAssistant from './app/HelpAssistant';
+import HelpPage from './pages/HelpPage';
 import Shell from './app/Shell';
 import { Empty, failure, failureCode, Notice, PageId, Route, useRoute } from './app/core';
 import { alerts, EMPTY_OVERVIEW, loadOverview, stages, useLoad } from './app/data';
@@ -33,9 +35,10 @@ function Workspace() {
     ? Object.entries(required).filter(([entity]) => !approved.has(entity)).map(([, label]) => label) : [];
   const reload = () => void overview.reload();
   return <Shell page={route.page} flow={flow} attention={attention}>
+    {route.page === 'help' && <HelpPage id={route.params.s}/>}
     {overview.error && <Notice tone="bad">{overview.error}</Notice>}
-    {route.page === 'home' && (overview.data ? <HomePage overview={data} onReload={reload} /> : <section className="panel"><Empty>{overview.loading ? '현황을 읽는 중…' : '현황을 읽지 못했습니다.'}</Empty></section>)}
-    {(visited.ingest || route.page === 'ingest') && <div style={show('ingest')}><IngestPage onChanged={reload} /></div>}
+    {(visited.home || route.page === 'home') && <div style={show('home')}>{(overview.data ? <HomePage overview={data} onReload={reload} /> : <section className="panel"><Empty>{overview.loading ? '현황을 읽는 중…' : '현황을 읽지 못했습니다.'}</Empty></section>)}</div>}
+    {(visited.ingest || route.page === 'ingest') && <div style={show('ingest')}><IngestPage guide={route.page === 'ingest' ? route.params.guide : undefined} onChanged={reload} /></div>}
     {(visited.forecast || route.page === 'forecast') && <div style={show('forecast')}><ForecastPage active={route.page === 'forecast'}
       batches={data.batches} focus={params('forecast').f} names={data.names} onChanged={reload} /></div>}
     {(visited.plan || route.page === 'plan') && <div style={show('plan')}><PlanPage active={route.page === 'plan'}
@@ -75,7 +78,9 @@ export default function App() {
     void start().catch(e => { if (active) setError(failure(e)); });
     return () => { active = false; };
   }, [attempt]);
+  const workspaceId = useProductionStore(state => state.datasetId);
+  const startupRoute=useRoute();
   if (!ready) return <main className="page"><Notice tone={error ? 'bad' : 'info'}>{error || '작업 공간을 여는 중…'}
-    {error && <button className="btn" onClick={() => { opening.current = null; setAttempt(n => n + 1); }}>다시 연결</button>}</Notice></main>;
-  return <Workspace />;
+    {error && <button className="btn" onClick={() => { opening.current = null; setAttempt(n => n + 1); }}>다시 연결</button>}</Notice>{error && <HelpAssistant key={workspaceId}><HelpPage id={startupRoute.params.s}/></HelpAssistant>}</main>;
+  return <HelpAssistant key={workspaceId}><Workspace /></HelpAssistant>;
 }

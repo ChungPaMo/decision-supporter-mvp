@@ -124,6 +124,7 @@ notepad .env
 | `POSTGRES_ADMIN_PASSWORD`, `APP_DB_PASSWORD` | 처음 빈 볼륨을 초기화할 때 서로 다른 개인 로컬 비밀번호를 넣는다. 기존 DB는 현재 인증 값을 유지한다. |
 | `DATABASE_URL` | 형식은 `postgresql+psycopg://chungpamo_app:<URL-인코딩한-앱-비밀번호>@127.0.0.1:55433/chungpamo`다. 앱 역할과 호스트 포트는 실제 설정과 맞춘다. `APP_DB_PASSWORD`에는 원래 비밀번호, URL에는 특수문자를 URL 인코딩한 값을 넣는다. |
 | `PERSISTENCE` | `postgres`로 설정해야 등록·승인을 저장할 수 있다. |
+| `HELP_SOLAR_ENABLED` | 기본값 `false`로도 도움말·검색·실행 결과 안내를 쓸 수 있다. 기존 Solar 키·허용 설정·비용 원장이 준비된 환경에서는 `true`로 설정하고 백엔드를 재시작하면 공개 매뉴얼 질문에 Solar를 사용한다. [사용법과 검증](docs/HELP_ASSISTANT_20261208.md) |
 | `CORS_ALLOW_ORIGINS` | 기본 웹 주소는 `http://127.0.0.1:5173`이다. 프론트엔드의 주소를 바꾸면 여기도 맞추고 백엔드를 재시작한다. |
 | `AI_MAPPING_FUSION_ENABLED` | `true`로 설정한다. |
 | `AI_MAPPING_FUSION_MODEL_DIR` | `C:/chungpamo/decision-supporter-mvp/.artifacts/mapping-mvp-20261129/models`. 모델 파일이 놓인 로컬 절대 경로를 사용한다. |

@@ -1,5 +1,8 @@
+import {useProductionStore} from '../store/productionStore';
+import {readWorkspaceSession,writeWorkspaceSession} from '../app/workspaceDrafts';
+import {useHelpView} from '../app/helpContext';
 import { useEffect, useMemo, useState } from 'react';
-import { BatchSt, Empty, ENTITY_NAME, failure, forecastLabel, go, monthLabel, Notice, St, Tag, when } from '../app/core';
+import { BatchSt, Empty, ENTITY_NAME, FEAS, failure, forecastLabel, go, monthLabel, Notice, St, Tag, when } from '../app/core';
 import { Overview } from '../app/data';
 import { apiClient } from '../services/api';
 import { BatchSummary } from '../types/api';
@@ -11,8 +14,11 @@ const ROLE = /^[A-Za-z0-9][A-Za-z0-9_.-]{1,59}$/;
 const DECISION: Record<string, string> = { DRAFT: '검토 전', REVIEW: '검토 중', APPROVED: '승인됨', REJECTED: '반려됨' };
 
 export default function HistoryPage({ overview, kind, focus, onReload }: { overview: Overview; kind?: string; focus?: string; onReload: () => void }) {
-  const [filter, setFilter] = useState<Kind>((KINDS.find(([k]) => k === kind)?.[0] ?? 'all') as Kind);
-  const [query, setQuery] = useState('');
+  const workspace=useProductionStore(s=>s.datasetId);
+  const [draft]=useState(()=>readWorkspaceSession<{query:string;filter:Kind}>(workspace,'history-filter'));
+  const [filter, setFilter] = useState<Kind>((KINDS.find(([k]) => k === (kind??draft?.filter))?.[0] ?? 'all') as Kind);
+  const [query, setQuery] = useState(draft?.query??'');
+  useEffect(()=>{writeWorkspaceSession(workspace,'history-filter',{query,filter})},[workspace,query,filter]);
   const [rejecting, setRejecting] = useState<BatchSummary | null>(null);
   const [actor, setActor] = useState('planner01');
   const [reason, setReason] = useState('잘못 올린 파일');
@@ -28,6 +34,19 @@ export default function HistoryPage({ overview, kind, focus, onReload }: { overv
   ].sort((a, b) => (a.at < b.at ? 1 : -1)), [overview]);
   const shown = rows.filter((r) => (filter === 'all' || r.kind === filter) && (!query.trim() || `${r.title} ${r.sub}`.toLowerCase().includes(query.trim().toLowerCase())));
 
+  useHelpView('history', () => ({
+    section: 'history',
+    summary: overview.problems.length
+      ? '이력을 모두 조회하지 못했습니다. 연결 상태를 확인하세요.'
+      : `현재 필터의 기록은 ${shown.length}건입니다. 자세히에서 확인할 계획 실행을 선택하세요.`,
+    refresh: openPlan && overview.plans.some(p => p.execution_id === openPlan) ? async () => {
+      const saved = await apiClient.getPlanExecution(openPlan);
+      if (saved.dataset_id !== workspace || saved.execution_id !== openPlan) throw Error('실행 불일치');
+      const states = saved.result_snapshot.plans.map(p => `${p.label} · ${FEAS[p.feasibility]?.label ?? p.feasibility}`);
+      const parent = saved.base_plan_execution_id ? ` · 기준 실행 ${saved.base_plan_execution_id}` : '';
+      return `${saved.scenario_type === 'WHAT_IF' ? '저장한 조건 변경안' : '저장한 기준 계획'} · ${openPlan}${parent}\n${saved.target_month} 시작 · ${states.join(', ')}`;
+    } : undefined,
+  }));
   async function reject() {
     if (!rejecting) return;
     setBusy(true); setMessage(null);

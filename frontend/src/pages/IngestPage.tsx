@@ -1,5 +1,6 @@
+import {useHelpView} from '../app/helpContext';
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { BatchSt, Empty, ENTITY_NAME, failure, failureCode, go, Icon, Kpi, Notice, num, St, Tag, when } from '../app/core';
+import { BATCH_TONE, BatchSt, Empty, ENTITY_NAME, failure, failureCode, go, Icon, Kpi, Notice, num, St, Tag, when } from '../app/core';
 import { readIngestDraft, writeIngestDraft } from '../app/workspaceDrafts';
 import IngestAssistPanel, { NormalizedRows } from '../components/IngestAssistPanel';
 import MappingReviewList, { MAPPING_STATUS, MappingReviewCounts, MappingReviewEntry, MappingReviewStatus } from '../components/MappingReviewList';
@@ -102,7 +103,7 @@ function sameRange(selected: XlsxTableSelection | null, saved?: XlsxTableSelecti
   return (Object.keys(selected) as Array<keyof XlsxTableSelection>).every((key) => selected[key] === saved[key]);
 }
 
-export default function IngestPage({ onChanged }: { onChanged: () => void }) {
+export default function IngestPage({ onChanged, guide }: { onChanged: () => void; guide?: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [staged, setStaged] = useState<File[]>([]);   // 올렸지만 아직 분류하지 않은 파일
   const [sorting, setSorting] = useState(false);
@@ -230,6 +231,17 @@ export default function IngestPage({ onChanged }: { onChanged: () => void }) {
         item: reviewedBatch && selectedRow.item?.batch?.batch_id === reviewedBatch.batch_id ? selectedRow.item : null }
     : selectedRow;
 
+  useEffect(()=>{if(draftLoaded && guide) setIntakeTab(guide==='match'?'match':'classify')},[guide,draftLoaded]);
+  useHelpView('ingest',()=>({section:intakeTab==='match'?'match':'classify',
+    refresh:intakeTab==='match' && reviewItem?.batch && selectedEntry ? async()=>{
+      const stored=reviewItem.batch!;
+      const fresh=await apiClient.getBatch(stored.batch_id);
+      if(fresh.batch_id!==stored.batch_id||fresh.file.sha256!==stored.file.sha256)throw Error('배치 불일치');
+      return `배치 ${fresh.batch_id} · ${selectedEntry.label} · ${BATCH_TONE[fresh.status].label}. ${selectedEntry.reason??''}`;
+    }:undefined,summary:intakeTab==='classify'
+    ? `추가한 파일 ${staged.length}개, 작업 문서 ${documents.length}개입니다. 문서 종류와 미분류 사유를 확인하세요.`
+    : selectedEntry ? `${selectedEntry.label} · ${selectedEntry.span} · ${MAPPING_STATUS[selectedEntry.status].label}. ${selectedEntry.reason||''}${reviewItem?.batch?' 배치 '+reviewItem.batch.batch_id:''}`
+      : `처리 후보 ${reviewEntries.length}건 중 사용자 확인 필요 ${reviewEntries.filter(e=>e.status==='review').length}건입니다. 상세 근거를 보려면 표를 선택하세요.`}));
   async function accept(raw: File[]) {
     const files = raw.filter((f) => ACCEPT.test(f.name) && !f.name.startsWith('~$'));
     setMessage(null);

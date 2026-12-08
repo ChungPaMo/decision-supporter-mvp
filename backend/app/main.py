@@ -7,6 +7,7 @@ from app.api.batches import router as batches_router
 from app.api.exports import router as exports_router
 from app.api.forecasts import router as forecasts_router
 from app.api.forecasts import history_router as forecast_history_router
+from app.api.help_assistant import router as help_router
 from app.api.health import router as health_router
 from app.api.ingest import router as ingest_router
 from app.api.ingest_ai import router as ingest_ai_router
@@ -34,6 +35,7 @@ app.include_router(ingest_history_router)
 app.include_router(integrations_router)
 app.include_router(batches_router)
 app.include_router(scheduled_receipts_router)
+app.include_router(help_router)
 app.include_router(datasets_router)
 app.include_router(plan_executions_router)
 app.include_router(exports_router)

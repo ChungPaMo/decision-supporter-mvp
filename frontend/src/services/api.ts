@@ -9,7 +9,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
 // 데이터셋 DB를 조회하지 않는 경로. 그 외 모든 요청에는 dataset_id 를 붙인다.
 // /ingest/* 는 데이터셋 범위 요청이다(이력은 영구 API). 무저장 분류(/classifications/file)만 범위 밖이다.
-const UNSCOPED = ['/health', '/datasets', '/classifications/', '/exports/plans/xlsx', '/dev/'];
+const UNSCOPED = ['/help/answer', '/health', '/datasets', '/classifications/', '/exports/plans/xlsx', '/dev/'];
 const STALE = { detail: { code: 'DATASET_CHANGED', message: '데이터셋이 변경되어 이전 요청 결과를 버렸습니다.' } };
 const currentDataset = () => useProductionStore.getState().datasetId;
 
@@ -20,6 +20,10 @@ export async function sha256Hex(file: File): Promise<string> {
 }
 
 class ApiClient {
+  helpAnswer(section: string, intent: 'steps' | 'meaning' | 'trouble', evidence: number[]) {
+    return this.request<{section: string; version: string; mode: 'solar' | 'manual'; answer: string; reason?: string}>('POST', '/help/answer', {body: {section, intent, evidence}});
+  }
+
   private scoped(path: string, datasetId: string) {
     if (UNSCOPED.some((prefix) => path.startsWith(prefix))) return path;
     return `${path}${path.includes('?') ? '&' : '?'}dataset_id=${encodeURIComponent(datasetId)}`;

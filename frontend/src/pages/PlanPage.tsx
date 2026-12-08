@@ -1,5 +1,6 @@
+import {useHelpView} from '../app/helpContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Empty, failure, FeasSt, forecastLabel, forecastMonths, go, Icon, monthLabel, Name, Notice, num, pctText, shortMonth, when } from '../app/core';
+import { Empty, failure, FEAS, FeasSt, forecastLabel, forecastMonths, go, Icon, monthLabel, Name, Notice, num, pctText, shortMonth, when } from '../app/core';
 import { demandOf, groupIssues, loadGrid, Names, planMonths, planProducts, PlanResult, PlanSummary, summarizePlan, sumMonth, useLoad } from '../app/data';
 import { HeatLegend, LoadMap, Num, ShortLegend, ShortMap } from '../app/widgets';
 import { readWorkspaceSession, writeWorkspaceSession } from '../app/workspaceDrafts';
@@ -247,6 +248,18 @@ export default function PlanPage({ active, missingApproved, focus, pick, startMo
   useEffect(() => { if (budget && !overtime[otKey]) setOtHours(String(budget.overtime + 40)); }, [cell?.id, cell?.month, budget?.overtime]);
   const overrideText = Object.entries(appliedOverrides).map(([k, v]) => (k === 'demand_multiplier' ? `수요 ×${v}` : k.startsWith('receipt_qty.') ? `발주 ${k.slice('receipt_qty.'.length)} 입고 ${num(v, 3)}` : `${names[k.split('.')[1]] ?? k.split('.')[1]} ${shortMonth(k.split('.')[2])} 잔업 한도 ${v}시간`)).join(', ');
 
+  useHelpView('plan',()=>({section:showAlt?'whatif':'plan',
+    refresh: execution && selected && !busy && message?.tone!=='bad' && (!showAlt||savedAlt) ? async()=>{
+      const id=showAlt?savedAlt:execution.execution_id;
+      const fresh=await apiClient.getPlanExecution(id);
+      const candidate=fresh.result_snapshot.plans.find(p=>p.plan_id===selected.plan.plan_id);
+      if(fresh.execution_id!==id || fresh.dataset_id!==workspace || !candidate)throw Error('실행 불일치');
+      const s=summarizePlan(fresh.result_snapshot,candidate);
+      const base=baseSummaries.find(row=>row.plan.plan_id===candidate.plan_id);
+      return `${showAlt?'조건 변경 '+overrideText:'기준 계획'} · ${id} · ${fresh.target_month} 시작. ${candidate.label} · ${FEAS[candidate.feasibility]?.label??candidate.feasibility}. 자재 부족 ${s.shortages}건, 설비 초과 ${s.equipOver}칸.${showAlt && base?' 기준안 자재 부족 '+base.shortages+'건.':''}`;
+    }:undefined,summary:busy?'계산 중입니다.':message?.tone==='bad'?'계획을 확인하지 못했습니다. 현재 화면의 오류를 확인하세요.': selected?
+    `${showAlt?'조건 변경 '+overrideText:'기준 계획'} · ${(showAlt?savedAlt:execution?.execution_id)||'미리보기'} · ${viewMonths.join(', ')}\n${selected.plan.label} · ${({FEASIBLE:'실행 가능',UNVERIFIED:'확인 필요',INFEASIBLE:'실행 불가'})[selected.plan.feasibility]}. 자재 부족 ${selected.shortages}건, 설비 초과 ${selected.equipOver}칸입니다.${showAlt?' 기준안 자재 부족 '+(baseSummaries.find(s=>s.plan.plan_id===selected.plan.plan_id)?.shortages??'미확인')+'건.':''}`:
+    '선택한 계획 결과가 없습니다. 예측과 기간을 선택하고 미리보기를 확인하세요.'}));
   const fact = (label: string, v: number, unit: string) => <span className={`fact${v ? ' bad' : ''}`}>{label} <b>{v ? `${v}${unit}` : '없음'}</b></span>;
 
   return <>

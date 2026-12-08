@@ -5590,6 +5590,82 @@
         "title": "HealthOk",
         "type": "object"
       },
+      "HelpAnswer": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "manual",
+              "solar"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "version",
+          "answer",
+          "mode"
+        ],
+        "title": "HelpAnswer",
+        "type": "object"
+      },
+      "HelpQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 8,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "intent": {
+            "enum": [
+              "steps",
+              "meaning",
+              "trouble"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "section": {
+            "maxLength": 32,
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "intent"
+        ],
+        "title": "HelpQuestion",
+        "type": "object"
+      },
       "Horizon": {
         "additionalProperties": false,
         "properties": {
@@ -15783,6 +15859,47 @@
           }
         },
         "summary": "서버·DB 상태 확인"
+      }
+    },
+    "/help/answer": {
+      "post": {
+        "operationId": "answer_help_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelpQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "help"
+        ]
       }
     },
     "/ingest/ai-document-analysis": {

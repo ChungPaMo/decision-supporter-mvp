@@ -1,3 +1,4 @@
+import {useHelpView} from '../app/helpContext';
 import { useEffect, useMemo, useState } from 'react';
 import { addMonths, Empty, failure, forecastLabel, go, Icon, Kpi, monthEnd, monthLabel, Notice, num, pctText, shortMonth, St, when } from '../app/core';
 import { BatchSummary } from '../types/api';
@@ -60,6 +61,17 @@ export default function ForecastPage({ active, batches, focus, names, onChanged 
   const first = months[0];
   const pick = (pid: string) => (product === ALL || product === pid);
 
+  useHelpView('forecast',()=>({section:'forecast',
+    refresh: detail && !busy && !base.error && message?.tone!=='bad' ? async()=>{
+      const fresh=await apiClient.getForecast(detail.execution_id);
+      if(fresh.execution_id!==detail.execution_id)throw Error('실행 불일치');
+      const visible=(fresh.result?.forecasts??[]).filter(r=>pick(r.product_id));
+      const firstMonth=visible.map(r=>r.target_month).sort()[0];
+      const p50=visible.filter(r=>r.target_month===firstMonth).reduce((n,r)=>n+Number(r.p50),0);
+      return `실행 ${fresh.execution_id} · ${fresh.parameters.trained_until} 기준 ${fresh.parameters.horizon_months}개월 · ${fresh.status}. ${product===ALL?'전체 제품':product}의 예측 ${visible.length}행.${firstMonth?' '+firstMonth+' 가운데 값 '+num(p50,3)+' EA.':''}`;
+    }:undefined, summary:busy?'예측을 처리하고 있습니다.':base.error || message?.tone==='bad'?'예측 결과를 조회하지 못했습니다. 서버 상태와 선택한 실행을 확인하세요.':detail?
+    `실행 ${detail.execution_id} · ${detail.parameters.trained_until} 기준 ${detail.parameters.horizon_months}개월 · 상태 ${detail.status}. ${product===ALL?'전체 제품':product}의 예측은 ${rows.filter(r=>pick(r.product_id)).length}행입니다.`:
+    base.loading?'월수요를 조회하고 있습니다.':!demand.length?'현재 작업에 승인 월수요가 없습니다. 판매 자료를 월별 수요로 변환하고 승인하세요.':'선택된 예측 결과가 없습니다. 예측 실행 또는 기록에서 실행을 선택하세요.'}));
   const chart = useMemo(() => {
     const totals = new Map<string, number>();
     for (const d of demand) if (pick(d.product_id) && (!baseMonth || d.period <= baseMonth)) totals.set(d.period, (totals.get(d.period) ?? 0) + Number(d.demand_qty));
