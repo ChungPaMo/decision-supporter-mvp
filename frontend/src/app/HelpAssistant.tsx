@@ -39,8 +39,12 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
   const route = useRoute();
   const workspace = useProductionStore((s) => s.datasetId);
   const readers = useRef(new Map<PageId, () => ViewInfo>());
+  const activeSections = useRef(new Map<PageId,string>());
+  const [,updateSection] = useState(0);
   const register = useCallback((page: PageId, read: () => ViewInfo) => {
     readers.current.set(page, read);
+    const next=read().section;
+    if (activeSections.current.get(page)!==next) { activeSections.current.set(page,next); updateSection(n=>n+1); }
     return () => {
       if (readers.current.get(page) === read) readers.current.delete(page);
     };
@@ -79,7 +83,7 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
   const current = section(pinned || read().section);
   const open = (next: 'guide' | 'chat', id?: string) => {
     if (!mode) origin.current = document.activeElement as HTMLElement;
-    setPinned(id ?? read().section);
+    setPinned(id ?? '');
     setMode(next);
   };
   const close = () => {
@@ -87,12 +91,27 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
     setMode(null);
     origin.current?.focus();
   };
+  useEffect(() => {
+    if (mode !== 'chat') return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      dialog.current?.close();
+      setMode(null);
+      if (dialog.current?.contains(event.target as Node)) origin.current?.focus();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [mode]);
   useLayoutEffect(() => {
-    if (mode && !dialog.current?.open) dialog.current?.showModal();
+    const el = dialog.current;
+    if (!mode || !el) return;
+    if (el.open) el.close();
+    if (mode === 'guide') el.showModal(); else el.show();
   }, [mode]);
   useEffect(() => {
     setPinned('');
-  }, [route.page, route.params.s]);
+  }, [route.page, route.params.s, activeSections.current.get(route.page)]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'nearest' });
   }, [messages, busy, mode]);
@@ -110,13 +129,19 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
   const ask = async (q: string, retry?: Message) => {
     if (!q.trim() || busy) return;
     const snap = read();
+    const previous = messages[messages.length - 1];
+    const follow = !!previous && /^(그럼|그러면|그건|그걸|그래서|어떻게 해결)/.test(q);
+    const previousResult = follow && previous.label === '현재 화면';
+    const sameWorkflow = previousResult && section(previous.source).pageId === section(snap.section).pageId;
+    const contextual = /왜.*안|안\s*(돼|되)|왜.*보류|왜.*부족|왜.*실행\s*불가|어떤 자재|얼마나 부족/.test(q);
     const result =
       !retry &&
-      /현재 결과|현재 (작업|예측|계획|수요|배치)|이번 (결과|예측|계획)|이 결과|실행 결과|내 결과|이 계획|이 예측|부족량|몇 (건|행)/.test(
+      (follow ? previous.label === '현재 화면' : contextual || /현재 결과|현재 (작업|예측|계획|수요|배치)|이번 (결과|예측|계획)|이 결과|실행 결과|내 결과|이 계획|이 예측|부족량|몇 (건|행)/.test(
         q,
-      );
-    const found = searchManual(q);
-    if (!result && !retry && !found.length && !suggestions.includes(q)) {
+      ));
+    const topic=section(pinned || snap.section);
+    const found = searchManual(q, topic.sectionId);
+    if (!result && !retry && !follow && !found.length && !suggestions.includes(q)) {
       setDraft('');
       setMessages((m) =>
         [
@@ -136,7 +161,7 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
     }
     const ref = retry
       ? section(retry.source)
-      : result
+      : follow && !sameWorkflow ? section(previous.source) : result
         ? section(snap.section)
         : suggestions.includes(q)
           ? current
@@ -156,7 +181,10 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
       setMessages((m) => [...m, message].slice(-32));
       setBusy(true);
       try {
-        message.text = snap.refresh ? await snap.refresh() : snap.summary;
+        const facts = previousResult && !sameWorkflow
+          ? `앞서 질문한 ${section(previous.source).title} 결과 · ${previous.stamp}\n${previous.text.split('\n다음 확인')[0]}`
+          : snap.refresh ? await snap.refresh() : snap.summary;
+        message.text = facts + '\n다음 확인 · ' + ref.title + '\n' + ref.explanation.trouble;
       } catch {
         message.text =
           '질문 당시 선택한 실행을 다시 조회하지 못했습니다. 연결 상태와 실행 기록을 확인해 주세요.';
@@ -172,17 +200,19 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
     try {
       const ans = await apiClient.helpAnswer(
         ref.sectionId,
-        /막히|오류|안 되|보류/.test(q) ? 'trouble' : /의미|뜻|왜/.test(q) ? 'meaning' : 'steps',
-        evidenceFor(ref,q),
+        /막히|해결|오류|안 되|보류/.test(q) ? 'trouble' : /의미|뜻|왜/.test(q) ? 'meaning' : 'steps',
+        evidenceFor(ref,follow ? previous.question+' '+q : q),
       );
       if (ans.section !== ref.sectionId || ans.version !== manual.version) throw Error();
-      message.text = ans.answer;
+      const intent = /막히|해결|오류|안 되|보류/.test(q) ? 'trouble' : /의미|뜻|왜/.test(q) ? 'meaning' : 'steps';
+      message.text = ref.explanation[intent] + '\n' + ans.answer;
       message.label = ans.mode === 'solar' ? 'Solar · 매뉴얼' : '로컬 매뉴얼';
       message.retry =
         ans.mode === 'manual' &&
         !['SOURCE_NOT_APPROVED', 'AI_DISABLED', 'EXTERNAL_TRANSFER_NOT_APPROVED'].includes(ans.reason ?? '');
     } catch {
-      message.text = ref.steps.join('\n');
+      const relevant=evidenceFor(ref,q);
+      message.text = ref.summary + '\n' + (relevant.length ? relevant.map(i=>ref.steps[i]) : ref.steps).join('\n');
       message.label = '서버 연결 실패 · 로컬 매뉴얼';
       message.retry = true;
     }
@@ -206,6 +236,7 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
         aria-label={mode === 'guide' ? '현재 페이지 도움말' : manual.assistant.name}
         className="helpDialog"
         ref={dialog}
+        onKeyDown={e => { if (e.key === 'Escape' && mode === 'chat') { e.preventDefault(); close(); } }}
         onCancel={(e) => {
           e.preventDefault();
           close();

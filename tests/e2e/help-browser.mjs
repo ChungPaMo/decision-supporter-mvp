@@ -73,6 +73,20 @@ try {
   await dialog.getByText(answerLabel, { exact: false }).first().waitFor();
   await dialog.getByRole('button', { name: '현재 결과를 설명해 주세요' }).click();
   await dialog.getByText(/현재 필터의 기록은 0건/).waitFor();
+  const search = page.getByRole('textbox',{name:'찾기',exact:true});
+  await search.fill('채팅 중 입력');
+  assert(await dialog.isVisible());
+  await nav.getByRole('button',{name:'수요 예측',exact:true}).click();
+  const ask=async q=>{
+    await dialog.getByRole('textbox').fill(q);
+    await dialog.getByRole('button',{name:'전송',exact:true}).click();
+    await dialog.locator('.helpReply').last().getByText(/다음 확인/).waitFor();
+    return dialog.locator('.helpReply').last().innerText();
+  };
+  assert.match(await ask('왜 안 되나요?'),/승인 월수요가 없습니다/);
+  await nav.getByRole('button',{name:'기록',exact:true}).click();
+  assert.equal(await search.inputValue(),'채팅 중 입력');
+  assert.match(await ask('그럼 어떻게 해결해?'),/월수요/);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'AI 도우미', exact: true }).click();

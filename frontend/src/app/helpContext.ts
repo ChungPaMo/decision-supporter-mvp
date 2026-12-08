@@ -24,21 +24,21 @@ export function useHelpView(page: PageId, read: () => ViewInfo) {
 function searchWords(query: string) {
   return (query.toLowerCase().replace(/what[- ]?if/g,'조건 변경').replace(/hold/g,'보류').match(/[가-힣a-z0-9]+/g) ?? [])
     .map(w=>w.length>2 ? w.replace(/(?:에서|으로|이에요|인가요|은|는|을|를|이|가)$/,'') : w)
-    .filter(w=>w.length>0);
+    .filter(w=>w.length>1 && !['왜','어떻게','되나요','하나요','해결해','그럼'].includes(w));
 }
 export function evidenceFor(entry: Section, query: string) {
   const words=searchWords(query);
   return entry.steps.map((line,id)=>({id,score:words.filter(w=>line.toLowerCase().includes(w)).length}))
     .filter(r=>r.score>0).sort((a,b)=>b.score-a.score).map(r=>r.id);
 }
-export function searchManual(query: string) {
+export function searchManual(query: string, context?: string) {
   const words = searchWords(query);
   return sections
     .map((s) => {
       const title = s.title.toLowerCase();
       const body = [s.summary, ...s.steps].join(' ').toLowerCase();
       const score = words.reduce((n, w) => n + (title.includes(w) ? 4 : body.includes(w) ? 1 : 0), 0);
-      return { s, score };
+      return { s, score: score && s.sectionId === context ? score + 3 : score };
     })
     .filter((r) => !words.length || r.score > 0)
     .sort((a, b) => b.score - a.score)

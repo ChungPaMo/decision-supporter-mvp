@@ -232,12 +232,13 @@ export default function IngestPage({ onChanged, guide }: { onChanged: () => void
     : selectedRow;
 
   useEffect(()=>{if(draftLoaded && guide) setIntakeTab(guide==='match'?'match':'classify')},[guide,draftLoaded]);
+  const helpBatch = selectedEntry ? reviewItem?.batch : current.batch;
   useHelpView('ingest',()=>({section:intakeTab==='match'?'match':'classify',
-    refresh:intakeTab==='match' && reviewItem?.batch && selectedEntry ? async()=>{
-      const stored=reviewItem.batch!;
+    refresh:intakeTab==='match' && helpBatch ? async()=>{
+      const stored=helpBatch!;
       const fresh=await apiClient.getBatch(stored.batch_id);
       if(fresh.batch_id!==stored.batch_id||fresh.file.sha256!==stored.file.sha256)throw Error('배치 불일치');
-      return `배치 ${fresh.batch_id} · ${selectedEntry.label} · ${BATCH_TONE[fresh.status].label}. ${selectedEntry.reason??''}`;
+      return `배치 ${fresh.batch_id} · ${selectedEntry?.label ?? current.slot.label} · ${BATCH_TONE[fresh.status].label}. 승인 ${fresh.approved_record_count}행. ${selectedEntry?.reason??''}`;
     }:undefined,summary:intakeTab==='classify'
     ? `추가한 파일 ${staged.length}개, 작업 문서 ${documents.length}개입니다. 문서 종류와 미분류 사유를 확인하세요.`
     : selectedEntry ? `${selectedEntry.label} · ${selectedEntry.span} · ${MAPPING_STATUS[selectedEntry.status].label}. ${selectedEntry.reason||''}${reviewItem?.batch?' 배치 '+reviewItem.batch.batch_id:''}`

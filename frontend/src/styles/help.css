@@ -78,6 +78,7 @@
   padding-bottom: 80px;
 }
 .helpDialog {
+  z-index: 20;
   position: fixed;
   inset: auto 12px 12px auto;
   margin: 0;
@@ -88,6 +89,12 @@
   border-radius: 16px;
   color: #193238;
   box-shadow: 0 12px 48px #15363730;
+}
+@media (min-width: 1100px) {
+  body:has(.helpDialog[open]:not(:modal)) .workspace {
+    margin-right: 412px;
+    min-width: 0;
+  }
 }
 .helpDialog[open] {
   display: flex;

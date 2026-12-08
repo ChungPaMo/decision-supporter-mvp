@@ -1,5 +1,24 @@
 # 도움말과 AI 도우미
 
+## 실제 PostgreSQL 대표 검증 · 2026-12-08
+
+실행 중인 서비스에서 Edge로 새 작업을 만들었다. 대표 원본 `BOM_2027-01.xlsx`와 `ERP_2027-01.xlsx`를 분류·매칭하고 구성품 번호를 직접 지정해 재검증했다. 보류 근거가 남은 표는 그대로 두고 5배치를 승인했다. 이 시점의 승인 월수요는 0행이었다.
+
+같은 작업에 기존 기준정보 CSV 8개와 판매 원장 CSV 5개를 추가했다. 판매 86,214행을 월수요 498행으로 집계·승인하고 예측 27행, 기준 계획, 수요 20% 증가 What-if를 새로 저장했다. 예측·계획 API 응답과 PostgreSQL 저장 스냅샷을 대조했다.
+
+| 질문 대상 | 확인한 답변 |
+| --- | --- |
+| 승인한 월수요 | 선택한 배치 ID, 승인 상태, 498행 |
+| 2026년 12월 말 기준 3개월 예측 | 2027년 1월 전체 제품 중앙 예측값 32,793.333 EA |
+| 기준형 계획 | 확인 필요, 자재 부족 19건, 2027년 2월 MC-CORE 부족 296,608 EA |
+| 수요 20% 증가 후 기준형 | 실행 불가, 2월 MC-CORE 부족 342,646 EA. 제약 평가에서 안전재고 미달과 품절을 확인 |
+
+[승인](assets/help-assistant/live-approval.webp) · [예측](assets/help-assistant/live-forecast.webp) · [기준 계획](assets/help-assistant/live-base.webp) · [변경안과 후속 질문](assets/help-assistant/live-child.webp)
+
+“왜 실행 불가야?”와 “어떤 자재가 얼마나 부족해?”를 연달아 묻고 변경안 ID·판정·부족량을 확인했다. 채팅을 열고 기록에서 다른 실행을 선택한 뒤 후속 질문이 새 기준 계획만 설명하는지도 확인했다. 별도 작업에서는 대화가 비어 있었고 다른 작업의 계획 조회는 HTTP 404였다. 현재 결과 해석은 외부 AI 호출 없이 처리한다. 조직·계정별 권한은 별도 검증이 필요하다.
+
+재현 시 로컬 서비스와 PostgreSQL을 실행한 뒤 저장소 루트에서 `node tests/e2e/help-live-workspace.mjs`를 실행한다. 새 작업에 데이터를 저장한다. 출력된 작업 ID로 `node tests/e2e/help-live-history.mjs <작업ID>`를 실행한다. CMD에서 `set PYTHONPATH=backend;.` 설정 후 `.venv\Scripts\python.exe tests/e2e/check_help_db.py <작업ID>`로 SQL과 API를 대조한다. 새 DB 백업은 Git에서 제외한 로컬 파일로 보관했다.
+
 ## 사용 순서
 
 1. 화면 제목 옆 **?**를 누르면 현재 화면 안내가 열린다. 자료 넣기는 문서 분류와 DB 매칭의 안내가 다르다. Esc를 누르면 원래 버튼으로 돌아간다.

@@ -1,0 +1,48 @@
+// Run from the repository root with the local development servers running.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {uploadSupport,runSupport} from './upload-workspace-support.mjs';
+const {chromium,expect}=createRequire(path.resolve('frontend/package.json'))('@playwright/test');
+const web='http://127.0.0.1:5173',api='http://127.0.0.1:8000';
+const out=path.resolve('.artifacts/help-live-'+Date.now());
+await fs.mkdir(out);process.env.UPLOAD_E2E_HELP='1';process.env.UPLOAD_E2E_SCREENSHOTS=out;
+const browser=await chromium.launch({channel:'msedge'});
+try {
+ const page=await browser.newPage({viewport:{width:1560,height:1000}});
+ const button=name=>page.getByRole('button',{name,exact:typeof name==='string'});
+ const shot=name=>page.screenshot({path:path.join(out,name+'.png')});
+ await page.goto(web+'/#ingest'); await page.getByRole('tab',{name:'문서 분류'}).waitFor();
+ const scope=await page.evaluate(()=>sessionStorage.getItem('chungpamo.upload-workspace.v1'));
+ console.log('Test workspace',scope);
+ const read=async route=>{const r=await page.request.get(api+route+(route.includes('?')?'&':'?')+'dataset_id='+scope);assert(r.ok());return r.json()};
+ assert.equal((await read('/batches')).total,0);
+ const guide=async title=>{await button('현재 페이지 도움말').click();await page.getByRole('dialog').getByRole('heading',{name:title,exact:true}).waitFor();await page.keyboard.press('Escape')};
+ await guide('문서 분류');
+ await button('AI 도우미').click();
+ const files=['BOM_2027-01.xlsx','ERP_2027-01.xlsx'].map(n=>path.resolve('modules/file_classifier/samples/inbox',n));
+ await page.locator('#classify-panel input[type=file]:enabled').setInputFiles(files);
+ await button('2개 분류하기').click();
+ await button('최소화').click();await button('매핑 진행하기').click();
+ const results=page.getByRole('region',{name:'DB 매칭 결과'});await results.waitFor();await guide('DB 매칭과 사용자 확인');
+ const group=results.locator('details.mapping-file').filter({hasText:'BOM_2027-01.xlsx'}).first();
+ await group.locator('summary').click();await group.getByRole('button').first().click();
+ const col=results.getByLabel('Component number 열의 표준 필드',{exact:true});
+ const pending=page.waitForResponse(r=>new URL(r.url()).pathname==='/ingest/db-match');
+ await col.selectOption('component_id');assert.equal((await (await pending).json()).results[0].status,'REVIEW');
+ page.once('dialog',d=>d.accept());await button(/매칭 완료 자료 등록·승인/).click();
+ await expect(page.getByText(/등록·승인 \d+건 완료/)).toBeVisible({timeout:120000});
+ const original=(await read('/batches')).items;assert(original.some(b=>b.status==='APPROVED'));assert.equal((await read('/demand/monthly')).total,0);
+ console.log('Original approvals',original.length);
+ const support=path.resolve('.artifacts/ingestion-e2e-dataset');
+ const args={page,expect,web,support,read,shot,scope};
+ const approved=await uploadSupport({...args,originalCount:2});
+ await runSupport({...args,approved});
+ const plans=(await read('/plan-executions')).items;
+ const fresh=await browser.newPage();await fresh.goto(web+'/#history');await fresh.getByRole('textbox',{name:'찾기',exact:true}).waitFor();
+ const other=await fresh.evaluate(()=>sessionStorage.getItem('chungpamo.upload-workspace.v1'));assert.notEqual(other,scope);
+ assert.equal((await fresh.request.get(api+'/plan-executions/'+plans[0].execution_id+'?dataset_id='+other)).status(),404);
+ await fresh.getByRole('button',{name:'AI 도우미',exact:true}).click();assert.equal(await fresh.locator('.helpReply').count(),0);
+ console.log('Verified new workspace isolation',out);
+}finally{await browser.close()}

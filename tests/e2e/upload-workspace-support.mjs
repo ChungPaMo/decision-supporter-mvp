@@ -1,3 +1,4 @@
+import {checkHelp} from './help-result-check.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -9,7 +10,7 @@ function registrationDetails(page) {
   });
 }
 
-export async function uploadSupport({ page, expect, support, read, shot, scope }) {
+export async function uploadSupport({ page, expect, support, read, shot, scope, originalCount = 200 }) {
   const button = (name, base = page) => base.getByRole('button', { name, exact: true });
   const uploads = ['01_products.csv', '02_materials.csv', '03_bom.csv', '04_inventory.csv',
     '06_capacity_resources.csv', '07_capacity_quantity_limits.csv', '08_capacity_hours_budgets.csv', '09_routing_steps.csv'];
@@ -19,8 +20,8 @@ export async function uploadSupport({ page, expect, support, read, shot, scope }
   const details = registrationDetails(page);
   const approved = [];
   await page.getByRole('tab', { name: '문서 분류', exact: true }).click();
-  await expect(docs.locator('tbody tr')).toHaveCount(200);
-  for (const [files, total] of [[uploads.slice(0, 2), 202], [uploads.slice(2, 5), 205], [uploads.slice(5), 208]]) {
+  await expect(docs.locator('tbody tr')).toHaveCount(originalCount);
+  for (const [files, total] of [[uploads.slice(0, 2), originalCount+2], [uploads.slice(2, 5), originalCount+5], [uploads.slice(5), originalCount+8]]) {
     await page.getByRole('tab', { name: '문서 분류', exact: true }).click();
     assert.equal(await page.evaluate(() => sessionStorage.getItem('chungpamo.upload-workspace.v1')), scope);
     await page.locator('input[type=file]').first().setInputFiles(files.map(file => path.join(support, 'upload', file)));
@@ -97,6 +98,7 @@ export async function runSupport({ page, expect, web, support, read, shot, appro
     return [product, period, Number(quantity), unit];
   });
   assert.deepEqual(demandRows.sort(), goldRows.sort());
+  await checkHelp(page,'approval',[demand.batch_id,'승인',demand.approved_record_count+'행']);
   await shot('11-demand-approved', panel('월별 수요'));
 
   await page.goto(web + '/#forecast');
@@ -106,6 +108,9 @@ export async function runSupport({ page, expect, web, support, read, shot, appro
   assert.equal(forecast.input_row_count, 498);
   assert.equal(forecast.result.forecasts.length, 27);
   expect(forecast.input_batches).toEqual([expect.objectContaining({ batch_id: demand.batch_id, source_sha256: demand.file.sha256 })]);
+  const firstMonth=forecast.result.forecasts.map(r=>r.target_month).sort()[0];
+  const median=forecast.result.forecasts.filter(r=>r.target_month===firstMonth).reduce((v,r)=>v+Number(r.p50),0);
+  await checkHelp(page,'forecast',[forecast.execution_id,forecast.parameters.trained_until,firstMonth,median.toLocaleString('ko-KR',{maximumFractionDigits:3})+' EA','27행']);
   await shot('12-forecast');
   await button('이 예측으로 계획 세우기').click();
   await page.getByLabel('계획 기간').selectOption('3');
@@ -123,6 +128,11 @@ export async function runSupport({ page, expect, web, support, read, shot, appro
   assert.ok(linked.some(source => source.entity === 'bom'));
   assert.ok(linked.some(source => source.entity === 'inventory'));
   assert.ok(linked.every(source => source.source_sha256 === expectedInputs.get(source.batch_id)));
+  if (process.env.UPLOAD_E2E_HELP) {
+    const pick=base.result_snapshot.plans[0];
+    const shortage=base.result_snapshot.material_requirements.find(r=>r.plan_id===pick.plan_id && Number(r.shortage_qty)>0);
+    await checkHelp(page,'base',[base.execution_id,base.target_month,({UNVERIFIED:'확인 필요',INFEASIBLE:'실행 불가',FEASIBLE:'실행 가능'})[pick.feasibility],...(shortage?[shortage.period,shortage.material_id,shortage.shortage_qty+' '+shortage.unit]:[])]);
+  }
   await shot('13-plan-comparison');
 
   await page.getByRole('slider').fill('1.2');
@@ -130,6 +140,11 @@ export async function runSupport({ page, expect, web, support, read, shot, appro
   assert.equal(alternative.persisted, false);
   const child = (await post(button('바꾼 결과 저장'), '/plan-executions', 201)).execution;
   assert.equal(child.base_plan_execution_id, base.execution_id);
+  if (process.env.UPLOAD_E2E_HELP) {
+    const pick=child.result_snapshot.plans[0];
+    const shortage=child.result_snapshot.material_requirements.find(r=>r.plan_id===pick.plan_id && Number(r.shortage_qty)>0);
+    await checkHelp(page,'child',[child.execution_id,child.target_month,({UNVERIFIED:'확인 필요',INFEASIBLE:'실행 불가',FEASIBLE:'실행 가능'})[pick.feasibility],...(shortage?[shortage.period,shortage.material_id,shortage.shortage_qty+' '+shortage.unit]:[])]);
+  }
   await shot('14-what-if');
   await button('기록에서 보기').click();
   await expect(page).toHaveURL(new RegExp(child.execution_id));

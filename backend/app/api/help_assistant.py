@@ -47,7 +47,7 @@ def answer(question: HelpQuestion, provider: Provider):
     if question.evidence:
         data['matching_paragraphs'] = list(dict.fromkeys(question.evidence))
     result = HelpAnswer(section=question.section, version=manual['version'],
-                        answer='\n'.join(steps), mode='manual')
+                        answer='\n'.join(steps[i] for i in dict.fromkeys(question.evidence)) if question.evidence else '\n'.join(steps), mode='manual')
     schema = {'type': 'object', 'properties': {'steps': {'type': 'array', 'items': {
         'type': 'integer', 'enum': list(range(len(steps)))}}}, 'required': ['steps'], 'additionalProperties': False}
     try:
