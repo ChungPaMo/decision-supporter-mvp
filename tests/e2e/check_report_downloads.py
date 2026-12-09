@@ -10,7 +10,7 @@ from openpyxl import load_workbook
 from sqlalchemy import text
 from app.datasets import get_dataset_engine
 
-out = Path('.artifacts/report-export')
+out = Path(os.getenv('REPORT_ARTIFACTS','.artifacts/report-export'))
 scope = os.environ['SCENARIO_WORKSPACE']
 db = get_dataset_engine(scope)
 
@@ -98,31 +98,49 @@ def verify(connection):
                     normalized(v) for v in [*expected['quantities'],*expected['amounts'],expected['delta']]]
         assert all(c.data_type!='f' for ws in w for row in ws for c in row)
         w.close()
-        folder=out/(kind+'-pages')
-        folder.mkdir(exist_ok=True)
-        with pymupdf.open(out/(kind+'.pdf')) as doc:
-            frames=[]
-            text_pages=[]
-            for i,page in enumerate(doc,1):
-                pix=page.get_pixmap()
-                pix.save(folder/f'{i:03}.png')
-                words=page.get_text('words')
-                assert words and all(page.rect.contains(pymupdf.Rect(word[:4])) for word in words),(kind,i)
-                content=page.get_text()
-                assert '페이지' in content and '\ufffd' not in content and '충파모' in content,(kind,i)
-                text_pages.append(content)
-                thumb=Image.frombytes('RGB',(pix.width,pix.height),pix.samples)
-                thumb.thumbnail((107,152));frames.append(thumb)
-            all_text=' '.join(' '.join(text_pages).split())
-            assert '핵심 요약' in all_text and '실행 출처' in all_text
-            if kind in scenarios: assert f"{int(scenarios[kind]['delta']):,}" in all_text
-            sheet=Image.new('RGB',(110*8,170*((len(frames)+7)//8)),'#d7dce3')
-            draw=ImageDraw.Draw(sheet)
-            for j,frame in enumerate(frames):
-                x,y=j%8*110,j//8*170
-                sheet.paste(frame,(x,y));draw.text((x,y+151),str(j+1),fill='black')
-            sheet.save(out/(kind+'-contact.png'))
-            print(kind,'pages',len(doc),'Excel rows and PDF bounds verified')
+        for stem in (kind,kind+'-summary'):
+            folder=out/(stem+'-pages')
+            folder.mkdir(exist_ok=True)
+            with pymupdf.open(out/(stem+'.pdf')) as doc:
+                frames=[]
+                text_pages=[]
+                for i,page in enumerate(doc,1):
+                    pix=page.get_pixmap()
+                    pix.save(folder/f'{i:03}.png')
+                    words=page.get_text('words')
+                    assert words and all(page.rect.contains(pymupdf.Rect(word[:4])) for word in words),(kind,i)
+                    content=page.get_text()
+                    assert '페이지' in content and '\ufffd' not in content and '충파모' in content,(kind,i)
+                    text_pages.append(content)
+                    thumb=Image.frombytes('RGB',(pix.width,pix.height),pix.samples)
+                    thumb.thumbnail((107,152));frames.append(thumb)
+                all_text=' '.join(' '.join(text_pages).split())
+                if stem==kind:
+                    assert '핵심 요약' in all_text and '실행 출처' in all_text
+                else:
+                    assert '상세보고서' in all_text and str(parent['forecast_execution_id']) not in all_text
+                    if kind in ('forecast','combined'):
+                        item=f['result']['forecasts'][0]
+                        for value in (item['product_id'], item['target_month'], format(Decimal(item['p50']),',f')):
+                            assert value in all_text,(stem,value)
+                    if kind in ('base','combined','whatif'):
+                        for row in parent['result_snapshot']['plans']:
+                            assert statuses[row['feasibility']] in all_text
+                        example=parent['result_snapshot']['plans'][0]['production']
+                        amount=sum(Decimal(x['production_qty']) for x in example if x['unit']==example[0]['unit'])
+                        assert format(amount,',f') in all_text and example[0]['unit'] in all_text
+                    if kind in ('whatif','combined'):
+                        for row in changed['result_snapshot']['plans']:
+                            assert statuses[row['feasibility']] in all_text
+                        assert '수요 배수' in all_text and '구매 필요량 변화' in all_text
+                if kind in scenarios: assert f"{int(scenarios[kind]['delta']):,}" in all_text
+                sheet=Image.new('RGB',(110*8,170*((len(frames)+7)//8)),'#d7dce3')
+                draw=ImageDraw.Draw(sheet)
+                for j,frame in enumerate(frames):
+                    x,y=j%8*110,j//8*170
+                    sheet.paste(frame,(x,y));draw.text((x,y+151),str(j+1),fill='black')
+                sheet.save(out/(stem+'-contact.png'))
+                print(stem,'pages',len(doc),'Excel rows and PDF bounds verified')
 
 
 with db.connect() as connection:

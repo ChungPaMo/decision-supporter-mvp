@@ -5,7 +5,7 @@ import {apiClient, type ReportSelection, type ReportComparison} from '../service
 import {useProductionStore} from '../store/productionStore';
 
 export function ReportExport({selection, label}: {selection: ReportSelection; label: string}) {
-  const [format,setFormat] = useState<'xlsx'|'pdf'>('xlsx');
+  const [format,setFormat] = useState<'xlsx'|'pdf'|'summary-pdf'>('summary-pdf');
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   async function download() {
@@ -17,7 +17,7 @@ export function ReportExport({selection, label}: {selection: ReportSelection; la
   return <div className="actions" data-report-id={selection.id} role="group" aria-label={label+' 출력'}>
     <select aria-label={label+' 파일 형식'} value={format} disabled={busy}
       onChange={e=>setFormat(e.target.value as typeof format)}>
-      <option value="xlsx">Excel</option><option value="pdf">PDF</option>
+      <option value="summary-pdf">PDF 요약보고서</option><option value="xlsx">Excel · 전체 데이터</option><option value="pdf">PDF 상세보고서</option>
     </select>
     <button type="button" className="btn sm" disabled={busy} onClick={()=>void download()}>
       {busy?'생성 중…':label+' 다운로드'}

@@ -3109,3 +3109,10 @@ main 7e86038에서 시작했다. 부분 처리 표를 검토 목록에 유지하
 - 업무 화면에 개별 다운로드, 기록에 실행 관계를 확인하는 종합보고서 선택기를 연결했다. 승인 월수요 입력과 계획 스냅샷, 외부 비교에 저장된 관측·가정을 서버에서 읽는다.
 - 실제 Windows Edge·FastAPI·PostgreSQL 0013에서 12개 파일을 내려받고 모든 PDF 페이지와 Excel의 주요 수치를 검증했다. 비DB 1,657개 통과, 69개 건너뜀. TypeScript·Vite·OpenAPI 및 Edge 도움말 대기 검사 4종 통과.
 - ReportLab과 한글 글꼴을 사용하는 로컬 PDF 렌더러를 채택했다. Linux 글꼴과 실물 프린터는 배포 환경에서 추가 검증한다. [사용 순서·화면·검증 범위](REPORT_EXPORT.md)
+
+### 2026-12-09 — 관리자용 요약 PDF와 세 가지 보고서 출력
+
+- 기능 브랜치 기준 `fffbc47`, 통합 전 main `3882c93`. 완료 커밋 제목 `Add decision summaries to saved report exports`.
+- 저장 스냅샷에서 기간·단위별 지표, 대안과 변경안의 판정, 구매 필요량 및 자재 금액을 요약한다. 기간 전체의 Excel·상세 PDF와 같은 원본 조회·관계 검사를 이용한다.
+- 실행 안내, 업무 화면, 매뉴얼·도우미에 출력 목적을 연결했다. 새 요약 파일은 `.summary.pdf`로 구분한다.
+- 실제 Edge 18개 다운로드, PDF 162쪽 렌더링, SQL·API·Excel·요약 수치 대조 및 기존 데이터 지문 확인. 전체 비DB 1,661개 통과·69개 건너뜀, OpenAPI·TypeScript·Vite 통과. [검증 결과와 인쇄 범위](REPORT_EXPORT.md)

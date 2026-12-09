@@ -21181,7 +21181,8 @@
             "schema": {
               "enum": [
                 "xlsx",
-                "pdf"
+                "pdf",
+                "summary-pdf"
               ],
               "title": "File Format",
               "type": "string"

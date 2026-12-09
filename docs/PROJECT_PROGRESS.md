@@ -1,5 +1,7 @@
 # 충파모 프로젝트 진행상황
 
+2026-12-09 · 저장 실행 출력의 기본값을 관리자용 PDF 요약보고서로 설정했다. 실제 Edge·FastAPI·PostgreSQL에서 Excel·상세·요약 18개 다운로드와 PDF 162쪽 렌더링을 검증했다. [사용법과 형식별 검증](REPORT_EXPORT.md)
+
 2026-12-09 · `feature/report-export`에서 저장 예측·기준 계획·What-if·외부 비교와 종합보고서의 Excel·PDF 출력을 검증했다. 실제 Edge 다운로드 12개, PDF 147쪽, 기존 DB 0013의 원본 지문과 수치를 확인했다. 기준 main은 `3882c93`이며 기능 브랜치에서 검토할 수 있다. [사용법과 검증 결과](REPORT_EXPORT.md)
 
 2026-12-09 · main 통합 대상으로 외부 요인 비교와 우측 하단 채팅 패널을 검증했다. 실제 Edge·FastAPI·PostgreSQL에서 저장 예측·계획·변경안과 금액·판정 설명이 일치했다. 공개 매뉴얼은 도우미 전용 Solar Mini 4.5, 업무 수치는 로컬 조회를 사용한다. [실행·비용·캡처](HELP_ASSISTANT_20261208.md#채팅-패널과-solar-mini-45-통합-검증)

@@ -27,7 +27,7 @@ class ApiClient {
   reportComparisons(base:string) {
     return this.request<ReportComparison[]>('GET','/reports/comparisons?base_id='+encodeURIComponent(base));
   }
-  async downloadReport(selection:ReportSelection, format:'xlsx'|'pdf') {
+  async downloadReport(selection:ReportSelection, format:'xlsx'|'pdf'|'summary-pdf') {
     const dataset=currentDataset();
     const res=await fetch(API_BASE+this.scoped('/reports/'+format,dataset),{method:'POST',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(selection)});
@@ -40,7 +40,7 @@ class ApiClient {
     const url=URL.createObjectURL(blob);
     try {
       const a=document.createElement('a');
-      a.href=url; a.download='chungpamo-'+selection.kind+'-'+selection.id+'.'+format; a.click();
+      a.href=url; a.download='chungpamo-'+selection.kind+'-'+selection.id+'.'+(format==='summary-pdf'?'summary.pdf':format); a.click();
     } finally { window.setTimeout(()=>URL.revokeObjectURL(url),1000); }
   }
 

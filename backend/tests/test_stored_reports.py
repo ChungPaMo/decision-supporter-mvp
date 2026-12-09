@@ -55,3 +55,37 @@ def test_missing_explicit_font_is_reported(monkeypatch,tmp_path):
     monkeypatch.setenv('REPORT_KOREAN_FONT',str(tmp_path/'absent.ttf'))
     with pytest.raises(FileNotFoundError):
         report_font()
+
+
+def test_brief_ranks_within_unit_and_keeps_missing_separate_from_zero():
+    from app.exports.brief import display, leading_per_unit
+
+    values = [('kg', None), ('kg', Decimal('0')), ('EA', Decimal('3')), ('EA', Decimal('-5'))]
+    assert leading_per_unit(values, 0, 1, 1) == [('EA', Decimal('-5')), ('kg', Decimal('0'))]
+    assert display(None) == '미산출'
+    assert display(Decimal('0')) == '0'
+
+
+@pytest.mark.parametrize('kind,expected_suffix', [('summary-pdf','summary.pdf'),('pdf','.pdf'),('xlsx','.xlsx')])
+def test_format_uses_saved_selection(monkeypatch,kind,expected_suffix):
+    from app.api import reports
+
+    target = Selection(kind='base',id=uuid4())
+    source = Report('기준 계획', 'A').finish()
+    def load(selection, svc):
+        assert selection == target and svc == 'scope'
+        return source
+    def render(report):
+        assert report is source
+        return kind.encode()
+    monkeypatch.setattr(reports,'load_report',load)
+    if kind=='summary-pdf':
+        def brief(report, role):
+            assert role=='base'
+            return render(report)
+        monkeypatch.setattr(reports,'summary_pdf',brief)
+    else:
+        monkeypatch.setattr(reports,{'pdf':'pdf','xlsx':'excel'}[kind],render)
+    reply=reports.download(kind,target,'scope')
+    assert reply.body==kind.encode()
+    assert reply.headers['content-disposition'].endswith(expected_suffix+'"')
