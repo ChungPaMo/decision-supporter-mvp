@@ -20,6 +20,9 @@ export async function sha256Hex(file: File): Promise<string> {
 }
 
 class ApiClient {
+  external<T>(method:'GET'|'POST', suffix:string, body?:unknown) {
+    return this.request<T>(method, '/external-scenarios'+suffix, body ? {body} : undefined);
+  }
   helpAnswer(section: string, intent: 'steps' | 'meaning' | 'trouble', evidence: number[]) {
     return this.request<{section: string; version: string; mode: 'solar' | 'manual'; answer: string; reason?: string}>('POST', '/help/answer', {body: {section, intent, evidence}});
   }

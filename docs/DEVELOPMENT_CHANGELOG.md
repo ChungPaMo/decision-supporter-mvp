@@ -3077,3 +3077,10 @@ main 7e86038에서 시작했다. 부분 처리 표를 검토 목록에 유지하
 ### 2026-12-09 — 도움말·AI 도우미 main 통합
 
 시작 main `b1ee051`, 통합 기능 코드 `461f6df`. 서버 재시작 후 전체 비DB 회귀·타입·빌드·OpenAPI·Edge 대기 회귀 4종과 실제 저장 예측·계획 대조를 통과했다. 조직 인가 검증은 후속 과제다. [main 실행 검증](HELP_ASSISTANT_20261208.md)
+
+### 2026-12-09 — 외부 지표를 참고한 자재 금액 시나리오
+
+- 기준 main `6f0fe966`. 완료 커밋 제목 `Compare external price and FX scenarios against saved plans`, 브랜치 `feature/external-factor-scenarios`.
+- BLS와 연준 관측을 보관하고 선택 자재의 단가·환율 가정 및 실제 저장 What-if의 총소요량을 결합했다. 기존 계획과 별개로 저장하고 도우미가 선택한 결과를 다시 읽는다.
+- 백업 아카이브 검증 후 추가형 0013 적용. 관련 비DB 회귀 122개 및 Edge 답변 대기 4종 통과. 실제 Edge·FastAPI·PostgreSQL에서 두 시나리오를 계산·저장·새로고침하고 SQL과 대조했다. DB 초기화가 필요한 기존 검사 14개는 제외했다.
+- 회사·사용자 권한 및 실제 구매 원가 검증은 후속 과제다. 기존 main의 예정 입고 리비전 허용 목록은 0012까지이므로 통합 전 같은 DB에서 구버전 서버로 전환할 때 주의한다. [출처·화면·검증·재현](EXTERNAL_FACTOR_SCENARIOS.md)

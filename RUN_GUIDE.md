@@ -237,7 +237,7 @@ pushd backend
 popd
 ```
 
-새 DB의 첫 `current`는 리비전이 비어 있을 수 있다. 적용 뒤에는 `0012_workbook_late_binding (head)`가 표시된다. `0011`은 원천 업무 자료 저장, `0012_workbook_late_binding`은 선택한 원천 범위 기반 정식 초안과 신규 BOM 초안에 필요하다.
+새 DB의 첫 `current`는 리비전이 비어 있을 수 있다. 외부 요인 비교 기능 브랜치에서는 적용 뒤 `0013_external_scenarios (head)`가 표시된다. 이 리비전은 공개 지표와 작업별 비교 결과를 저장한다. [시나리오 사용 순서와 검증](docs/EXTERNAL_FACTOR_SCENARIOS.md) `0011`은 원천 업무 자료 저장, `0012_workbook_late_binding`은 선택한 원천 범위 기반 정식 초안과 신규 BOM 초안에 필요하다.
 
 ### 이미 구성한 로컬 PostgreSQL을 사용하는 PC
 

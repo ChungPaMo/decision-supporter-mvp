@@ -1,4 +1,5 @@
-import {useHelpView} from '../app/helpContext';
+import ExternalComparison from './ExternalComparison';
+import {useHelpView,ViewInfo} from '../app/helpContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, failure, FEAS, FeasSt, forecastLabel, forecastMonths, go, Icon, monthLabel, Name, Notice, num, pctText, shortMonth, when } from '../app/core';
 import { demandOf, groupIssues, loadGrid, Names, planMonths, planProducts, PlanResult, PlanSummary, summarizePlan, sumMonth, useLoad } from '../app/data';
@@ -253,7 +254,8 @@ export default function PlanPage({ active, missingApproved, focus, pick, startMo
     const constraints=r.constraint_evaluations.filter(c=>c.plan_id===id && c.status!=='SATISFIED').slice(0,3);
     return [...materials.map(m=>`${m.period} ${m.material_id} 부족 ${m.shortage_qty} ${m.unit}`), ...constraints.map(c=>`${c.period} ${c.constraint_id} ${c.status} ${c.reason_codes.join(', ')}`), ...(r.plans.find(p=>p.plan_id===id)?.unverified??[]).slice(0,2).map(x=>x.message)].join('\n');
   }
-  useHelpView('plan',()=>({section:showAlt?'whatif':'plan',
+  const [externalHelp,setExternalHelp]=useState<ViewInfo|null>(null);
+  useHelpView('plan',()=>externalHelp??({section:showAlt?'whatif':'plan',
     refresh: execution && selected && !busy && message?.tone!=='bad' && (!showAlt||savedAlt) ? async()=>{
       const id=showAlt?savedAlt:execution.execution_id;
       const fresh=await apiClient.getPlanExecution(id);
@@ -285,6 +287,7 @@ export default function PlanPage({ active, missingApproved, focus, pick, startMo
       {base.error && <Notice tone="bad">{base.error}</Notice>}
     </div></section>
 
+    {execution?.scenario_type==='BASE' && !draft && planId && <ExternalComparison key={execution.execution_id+planId} base={execution} plan={planId} newChild={savedAlt} onHelp={setExternalHelp}/>}
     {!result ? <section className="panel"><Empty>{forecast ? '"계획 계산"을 누르면 세 안과 설비 부하 지도가 나옵니다.' : '예측을 고르세요.'}</Empty></section> : <>
       {issues.map((g) => <Notice key={g.code} tone={g.level}><Icon name="alert" /><span>{g.text}{g.count > 1 && <b> ({g.count}건{g.refs.length ? `: ${g.refs.slice(0, 5).map((r) => names[r] ?? r).join(', ')}${g.refs.length > 5 ? ' 외' : ''}` : ''})</b>}</span></Notice>)}
 

@@ -11,7 +11,7 @@ export function section(id?: string) {
 export interface ViewInfo {
   section: string;
   summary: string;
-  refresh?: () => Promise<string>;
+  refresh?: (question?: string) => Promise<string>;
 }
 export const HelpContext = createContext<{
   register(page: PageId, read: () => ViewInfo): () => void;

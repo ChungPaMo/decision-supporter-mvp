@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.external_scenarios import router as external_router
 from app.api.batches import router as batches_router
 from app.api.exports import router as exports_router
 from app.api.forecasts import router as forecasts_router
@@ -28,6 +29,7 @@ from app.api.sales_collect import router as sales_collect_router
 
 app = FastAPI(title="충파모 과제 7 MVP", version=get_settings().app_version)
 app.include_router(health_router)
+app.include_router(external_router)
 app.include_router(ingest_router)
 app.include_router(ingest_ai_router)
 app.include_router(ingest_assistance_router)
