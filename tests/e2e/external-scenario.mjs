@@ -29,6 +29,28 @@ try{
   if(inspect){
     console.log('기존 시연 작업을 열었습니다. 창을 닫으면 종료합니다.');
     await page.waitForEvent('close',{timeout:0});
+  } else if (process.argv.includes('--global-reason-fixture')) {
+    // The stored demo plans have no global issues. Replace only one detail GET
+    // in this separate browser check; never post this fixture to the service.
+    const [fixture] = JSON.parse(await fs.readFile(path.join(out,'verified.json'),'utf8'));
+    const message = '승인된 입고 예정 자료가 연결되지 않아 입고 0으로 계산했습니다.';
+    for (const plan of fixture.plans) {
+      plan.feasibility = 'UNVERIFIED';
+      plan.reasons = [message];
+    }
+    await page.route(url => url.pathname === '/external-scenarios/'+fixture.id, route => {
+      assert.equal(route.request().method(),'GET');
+      return route.fulfill({json:fixture});
+    });
+    await box.getByLabel('저장한 비교 다시 보기').selectOption(fixture.id);
+    const evidence = box.locator('p').filter({hasText:fixture.id});
+    await evidence.waitFor();
+    assert.equal((await evidence.innerText()).split(message).length,2);
+    await page.getByRole('button',{name:'AI 도우미',exact:true}).click();
+    const answer = await askResult(page,'왜 확인 필요야?');
+    assert.equal(answer.split(message).length,2);
+    assert.ok(answer.includes(fixture.id) && answer.includes('확인 필요 → 확인 필요'));
+    console.log('Fixed-response Edge: global-only reason displayed once in screen and assistant');
   } else {
   await box.getByRole('button',{name:'최신 자료 확인'}).click();
   const reference=box.getByRole('checkbox',{name:/근거로 선택/});
@@ -58,6 +80,19 @@ try{
       m=>m.plan_id==='BASELINE'&&m.material_id==='MR-N2'&&m.period>=s.conditions.start&&m.period<=s.conditions.end
     ).reduce((a,m)=>a+Number(m.required_qty),0));
     assert.deepEqual(row.amounts.map(Number),[Math.round(expected[0]*2600),Math.round(expected[1]*3080)]);
+    const sources = [parent, s.conditions.child_id ? alternative : parent];
+    sources.forEach(({result_snapshot: result}, index) => {
+      const candidate = result.plans.find(plan => plan.plan_id === s.conditions.plan_id);
+      const issues = [...result.unverified, ...candidate.unverified];
+      const codes = result.constraint_evaluations
+        .filter(check => check.plan_id === candidate.plan_id && check.status !== 'SATISFIED')
+        .flatMap(check => check.reason_codes);
+      const expectedReasons = new Set([...issues.map(issue => issue.message || issue.code),
+        ...codes.filter(code => !issues.some(issue => issue.code === code))]);
+      assert.equal(s.plans[index].feasibility, candidate.feasibility);
+      assert.equal(s.plans[index].reasons.length, expectedReasons.size);
+      assert.deepEqual(new Set(s.plans[index].reasons), expectedReasons);
+    });
     assert.deepEqual(await get('/external-scenarios/'+s.id),s);
     return s;
   }
@@ -68,8 +103,15 @@ try{
   await shot('03-comparison');
   await page.reload();
   await box.getByText(changed.id,{exact:false}).filter({visible:true}).last().waitFor();
+  const commonReason = '판정 근거 (두 안 공통) · 추가 구매가 필요한 자재와 수량을 확인하세요.';
+  const changedReason = '판정 근거 (변경안) · 안전재고에 미달하는 품목을 확인하세요. / 재고가 부족한 품목과 기간을 확인하세요.';
+  const evidence = box.locator('p').filter({hasText:changed.id});
+  assert.ok((await evidence.innerText()).includes(commonReason));
+  assert.ok((await evidence.innerText()).includes(changedReason));
   await shot('04-restored');
   await page.getByRole('button',{name:'AI 도우미',exact:true}).click();
+  const changedVerdict=await askResult(page,'현재 판정 사유는 뭐야?');
+  for(const value of [changed.id,'확인 필요 → 실행 불가',commonReason,changedReason]) assert.ok(changedVerdict.includes(value),value);
   for(const [question,s] of [['기준 계획보다 비용이 왜 늘었어?',changed],['어떤 자재에서 차이가 가장 커?',original]]){
     if(s===original) await box.getByLabel('저장한 비교 다시 보기').selectOption(s.id);
     await box.locator('p').filter({hasText:s.id}).waitFor();
@@ -80,6 +122,7 @@ try{
   for(const i of original.indicators)assert.ok(facts.includes(i.value));
   const verdict=await askResult(page,'이 변경으로 생산량이나 계획 판정도 바뀌었어?');
   assert.ok(verdict.includes('생산량 동일') && verdict.includes(original.id));
+  assert.ok(verdict.includes(commonReason) && !verdict.includes(changedReason) && !verdict.includes(changed.id));
   await page.screenshot({path:path.join(out,'05-assistant.png')});
   await page.getByRole('dialog').getByRole('button',{name:'최소화'}).click();
   const nav=page.getByRole('navigation',{name:'주 메뉴'});

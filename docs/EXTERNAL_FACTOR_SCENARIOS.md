@@ -49,16 +49,19 @@ Edge에서 입력·저장한 시나리오 ID는 `fa049280-c0ac-4535-9eb3-cdee279
 
 ## Windows CMD 실행
 
-의존성과 기존 DB가 준비된 저장소에서 실행한다. 다른 DB에서는 실제 백업을 확인한 후 마이그레이션한다. 백엔드와 프론트는 별도 CMD 창에서 기동한다. [환경과 백업](../RUN_GUIDE.md)
+먼저 `git branch --show-current`로 `feature/external-factor-scenarios`를 확인한다. 이 PC의 기존 DB는 0013이다. 다른 PC에서 기존 DB를 올릴 때는 앱 쓰기 중단 → 접속 DB·역할·볼륨 확인 → 새 pg_dump 백업 → 목차·전체 디코딩·SHA256 확인 → Alembic current/heads 확인 → upgrade head → current 재확인 순서다. [명령과 백업 절차](../RUN_GUIDE.md)
+
+이 PC에서 기능을 재실행할 때는 아래 두 CMD를 사용한다. 현재 리비전이 이미 head이면 마이그레이션을 다시 적용할 필요가 없다.
 
 ```bat
 cd /d C:\chungpamo\decision-supporter-mvp\backend
-..\.venv\Scripts\python.exe -m alembic upgrade head
+..\.venv\Scripts\python.exe -m alembic current && ..\.venv\Scripts\python.exe -m alembic heads
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir .. --host 127.0.0.1 --port 8000
 ```
 
 ```bat
 cd /d C:\chungpamo\decision-supporter-mvp
+set "VITE_API_URL=http://127.0.0.1:8000"
 npm.cmd --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
@@ -81,3 +84,24 @@ set PYTHONPATH=backend;.
 ```
 
 **이 PC에서 구버전 실행 시 주의:** 기존 main의 예정 입고 검사에는 DB 리비전 허용 목록이 있다. 이 브랜치는 0013을 추가해 회귀 검사했다. 0013이 적용된 DB에서 구버전 main 코드를 그대로 기동하면 예정 입고 확인이 거절될 수 있다. 구버전 검증에는 별도 DB에 복원한 0012 백업을 사용한다. 기존 DB의 버전 번호 변경이나 데이터 삭제로 해결하지 않는다.
+
+### 판정 사유 보존 검증
+
+2026-12-09에 기존 PostgreSQL 볼륨에서 문서의 명령으로 기능 브랜치 서버를 기동했다. DB의 현재 리비전과 코드 head는 모두 `0013_external_scenarios`였다. 저장된 예측·기준 계획·What-if 상세와 작업별 예정 입고가 정상 응답했다.
+
+각 실행에서 전체 계획 공통 사유, 선택한 계획안의 개별 사유, 해당 안의 미충족 제약을 합친다. 같은 코드에 엔진 설명이 있으면 그 설명을 보존한다. 화면과 도우미는 두 안의 공통 근거를 한 번만 보여주고, 한쪽에만 있는 근거에는 기준안 또는 변경안이라고 표시한다.
+
+| 실제 Edge에서 새로 저장한 비교 | MR-N2 기준 → 변경 총소요량 | 금액 차이 | 전체 계획 판정 |
+|---|---|---:|---|
+| 가격 단독 `526dd708-770d-4b35-81b8-5a7b7d4d5532` | 68,626.737 → 68,626.737 kg | +32,940,834원 | 확인 필요 → 확인 필요 |
+| 저장 What-if 조합 `0ebab7d7-fcdc-4816-b7a0-dc221e64062f` | 68,626.737 → 70,215.615 kg | +37,834,578원 | 확인 필요 → 실행 불가 |
+
+비교를 다시 열어 화면·API·DB 스냅샷과 선택된 도우미 답변을 대조했다. 두 안 모두 추가 구매가 필요했고, What-if 변경안에만 안전재고 미달과 재고 부족이 있었다. 가격 단독 비교로 돌아가자 해당 변경안 사유는 표시에서 빠졌다. 수정 전 비교 두 건도 이전 검증 파일과 다시 대조해 보존을 확인했다.
+
+당시 저장된 계획 6개에서는 전역 미확인 목록이 모두 비어 있었다. 전역 예정 입고 사유만 있는 경우는 백엔드 단위 검사와 저장 상세 GET 한 건을 대체한 별도 Edge 검사에서 확인했다. 전역·개별·제약 중복 및 다른 계획안 제외도 단위 검사에 포함한다. 위 실제 DB 결과와 별도로 재현하려면 앞 절의 환경 변수와 절차로 새 실제 검증을 마친 뒤 같은 CMD에서 다음을 실행한다.
+
+```bat
+node tests\e2e\external-scenario.mjs --global-reason-fixture
+```
+
+전체 비DB 검사 1,647개 통과, 69개 건너뜀(실제 DB 전용 68개, 명시적 승인이 필요한 예정 입고 SQL 검사 1개). TypeScript 검사, Vite 빌드, OpenAPI 동기화, Edge 도우미 응답 대기 4종이 통과했다. 기존 DB를 초기화하는 검사와 구버전 main의 별도 0012 복원은 이번 실행 범위에서 제외했다.

@@ -15,7 +15,7 @@ def plan():
     candidate = NS(plan_id='BASELINE', feasibility='UNVERIFIED', production=[production], unverified=[])
     needs = [NS(plan_id='BASELINE', material_id=m, required_qty='2.5', unit='kg', period='2027-01') for m in ('A','B')]
     return NS(scenario_type='BASE', dataset_id='DEMO', execution_id=uuid4(), result_digest='saved',
-              input_snapshot=NS(command=data), result_snapshot=NS(plans=[candidate],material_requirements=needs,constraint_evaluations=[]))
+              input_snapshot=NS(command=data), result_snapshot=NS(unverified=[],plans=[candidate],material_requirements=needs,constraint_evaluations=[]))
 
 
 def price(material='A', **kwargs):
@@ -67,6 +67,37 @@ def test_child_missing_material_keeps_other_valid_rows():
     child.base_plan_execution_id = uuid4()
     with pytest.raises(ValueError):
         compare(body,base,child)
+
+
+def test_global_reason_alone_survives_comparison():
+    base = plan()
+    message = '승인된 입고 예정 자료가 연결되지 않아 입고 0으로 계산했습니다.'
+    base.result_snapshot.unverified = [NS(code='RECEIPT_SOURCE_UNAVAILABLE', message=message)]
+    request = Comparison(base_id=base.execution_id, plan_id='BASELINE', start='2027-01',
+                         end='2027-01', materials=[price()])
+    result = compare(request, base, base)
+    assert all(p['feasibility'] == 'UNVERIFIED' and p['reasons'] == [message] for p in result['plans'])
+    assert result['rows'][0]['quantities'] == ['2.5', '2.5'] and result['totals'] == ['10', '10']
+
+
+def test_reasons_deduplicated_and_scoped_to_execution_and_candidate():
+    base, child = plan(), plan()
+    child.scenario_type = 'WHAT_IF'
+    child.forecast_execution_id = base.forecast_execution_id = uuid4()
+    child.base_plan_execution_id = base.execution_id
+    issue = NS(code='INVENTORY_MISSING', message='기준일 재고를 확인하세요.')
+    base.result_snapshot.unverified = [issue]
+    base.result_snapshot.plans[0].unverified = [issue, NS(code='BOM_MISSING', message='BOM 확인')]
+    base.result_snapshot.constraint_evaluations = [
+        NS(plan_id='BASELINE', status='UNVERIFIED', reason_codes=['INVENTORY_MISSING','PROCUREMENT_REQUIRED']),
+        NS(plan_id='BASELINE', status='SATISFIED', reason_codes=['SATISFIED_ONLY']),
+        NS(plan_id='STABLE', status='VIOLATED', reason_codes=['OTHER_PLAN_ONLY'])]
+    child.result_snapshot.unverified = [NS(code='HOURS_COVERAGE', message='HOURS_COVERAGE')]
+    request = Comparison(base_id=base.execution_id, child_id=child.execution_id, plan_id='BASELINE',
+                         start='2027-01', end='2027-01', materials=[price()])
+    result = compare(request, base, child)
+    assert [p['reasons'] for p in result['plans']] == [
+        [issue.message, 'BOM 확인', 'PROCUREMENT_REQUIRED'], ['HOURS_COVERAGE']]
 
 
 def test_fx_missing_holiday_skipped():

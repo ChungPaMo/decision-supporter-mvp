@@ -286,4 +286,4 @@ GET /planning-inputs/readiness는 현재 작업의 승인 월수요, 실행 가�
 
 ### 외부 요인으로 비교
 
-저장된 BASE에서 기간·계획안·자재를 선택한다. `GET /external-scenarios/indicators`로 보관 자료를 읽고 사용자가 최신 자료 확인을 누르면 `POST /external-scenarios/indicators/refresh`를 호출한다. 선택한 관측 버전과 가정을 `POST /external-scenarios/preview`로 미리 보고 같은 요청을 `POST /external-scenarios`로 저장한다. 작업 ID는 기존 API 클라이언트가 공급한다. 저장 이력은 `base_id`와 `plan_id`로 좁히며 상세는 `GET /external-scenarios/{scenario_id}`로 읽는다. 금액은 원 단위 문자열, 미계산은 null이다. [화면·계산식·실제 저장 결과](EXTERNAL_FACTOR_SCENARIOS.md)
+저장된 BASE에서 기간·계획안·자재를 선택한다. `GET /external-scenarios/indicators`로 보관 자료를 읽고 사용자가 최신 자료 확인을 누르면 `POST /external-scenarios/indicators/refresh`를 호출한다. 선택한 관측 버전과 가정을 `POST /external-scenarios/preview`로 미리 보고 같은 요청을 `POST /external-scenarios`로 저장한다. 기준 계획에 연결된 저장 What-if 목록은 `GET /external-scenarios/children`에 `base_id`를 전달해 읽는다. 작업 ID는 기존 API 클라이언트가 공급한다. 저장 이력은 `base_id`와 `plan_id`로 좁히며 상세는 `GET /external-scenarios/{scenario_id}`로 읽는다. 금액은 원 단위 문자열, 미계산은 null이다. [화면·계산식·실제 저장 결과](EXTERNAL_FACTOR_SCENARIOS.md)

@@ -136,7 +136,7 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
     const contextual = /왜.*안|안\s*(돼|되)|왜.*보류|왜.*부족|왜.*실행\s*불가|어떤 자재|얼마나 부족/.test(q);
     const result =
       !retry &&
-      (follow ? previous.label === '현재 화면' : (snap.section==='external' && /지표|조건|비용|자재|차이|가정|생산량|판정|확인된 정보/.test(q)) || contextual || /현재 결과|현재 (작업|예측|계획|수요|배치)|이번 (결과|예측|계획)|이 결과|실행 결과|내 결과|이 계획|이 예측|부족량|몇 (건|행)/.test(
+      (follow ? previous.label === '현재 화면' : (snap.section==='external' && /지표|조건|비용|자재|차이|가정|생산량|판정|사유|확인 필요|확인된 정보/.test(q)) || contextual || /현재 결과|현재 (작업|예측|계획|수요|배치)|이번 (결과|예측|계획)|이 결과|실행 결과|내 결과|이 계획|이 예측|부족량|몇 (건|행)/.test(
         q,
       ));
     const topic=section(pinned || snap.section);

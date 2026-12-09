@@ -41,6 +41,20 @@ class Comparison(Strict):
         return self
 
 
+def plan_reasons(result, plan):
+    """Keep the engine's issue text when a constraint repeats its code."""
+    by_code = {}
+    for issue in (*result.unverified, *plan.unverified):
+        if issue.code not in by_code or by_code[issue.code] == issue.code:
+            by_code[issue.code] = issue.message or issue.code
+    constraint_codes = {code for check in result.constraint_evaluations
+                        if check.plan_id == plan.plan_id and check.status != 'SATISFIED'
+                        for code in check.reason_codes}
+    for code in sorted(constraint_codes):
+        by_code.setdefault(code, code)
+    return list(dict.fromkeys(by_code.values()))
+
+
 def compare(body, base, changed):
     if base.scenario_type != 'BASE' or changed.dataset_id != base.dataset_id:
         raise ValueError('현재 작업의 저장된 기준 계획을 선택하세요.')
@@ -61,8 +75,7 @@ def compare(body, base, changed):
         needs = [r for r in result.material_requirements if r.plan_id == plan.plan_id and r.period in periods]
         plans.append((needs, periods))
         summaries.append(dict(execution_id=str(execution.execution_id),digest=execution.result_digest,
-            feasibility=plan.feasibility, reasons=[u.message for u in plan.unverified] +
-            sorted({code for c in result.constraint_evaluations if c.plan_id==plan.plan_id and c.status!='SATISFIED' for code in c.reason_codes}),
+            feasibility=plan.feasibility, reasons=plan_reasons(result, plan),
             production=[p.model_dump(mode='json') for p in plan.production if p.period in periods],
             overrides=execution.input_snapshot.command.model_dump(mode='json')['overrides']))
     rows = []
