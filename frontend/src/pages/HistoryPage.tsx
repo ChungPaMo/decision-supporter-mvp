@@ -1,3 +1,4 @@
+import {ReportExport, ReportBuilder} from './ReportExport';
 import {useProductionStore} from '../store/productionStore';
 import {readWorkspaceSession,writeWorkspaceSession} from '../app/workspaceDrafts';
 import {useHelpView} from '../app/helpContext';
@@ -56,6 +57,7 @@ export default function HistoryPage({ overview, kind, focus, onReload }: { overv
   }
 
   return <>
+    <ReportBuilder key={workspace} overview={overview}/>
     {message && <Notice tone={message.tone}>{message.text}</Notice>}
     {overview.problems.map((p) => <Notice key={p} tone="warn">{p}</Notice>)}
     {rejecting && <section className="panel"><header><div><h2>자료 반려</h2><p>{rejecting.file.name} ({ENTITY_NAME[rejecting.entity]})을 반려합니다. 반려한 자료는 예측과 계획에 쓰이지 않습니다.</p></div></header>
@@ -80,6 +82,8 @@ export default function HistoryPage({ overview, kind, focus, onReload }: { overv
               {'batch' in r && r.batch.status !== 'APPROVED' && r.batch.status !== 'REJECTED' && <button type="button" className="btn sm" onClick={() => go('ingest')}>자료 넣기로</button>}
               {'forecast' in r && <button type="button" className="btn sm" onClick={() => go('forecast', { f: r.forecast.execution_id })}>열기</button>}
               {'forecast' in r && (r.forecast.status === 'OK' || r.forecast.status === 'PARTIAL') && <button type="button" className="btn sm" onClick={() => go('plan', { f: r.forecast.execution_id })}>계획 세우기</button>}
+              {'forecast' in r && <ReportExport label="예측 보고서" selection={{kind:'forecast',id:r.key}}/>}
+              {'plan' in r && <ReportExport label={r.plan.scenario_type==='BASE'?'생산계획 보고서':'What-if 보고서'} selection={{kind:r.plan.scenario_type==='BASE'?'base':'whatif',id:r.key}}/>}
               {'plan' in r && <button type="button" className="btn sm" aria-pressed={openPlan === r.plan.execution_id} onClick={() => { setOpenPlan(r.plan.execution_id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>자세히</button>}
               {'plan' in r && r.plan.scenario_type === 'BASE' && <button type="button" className="btn sm" onClick={() => go('plan', { x: r.plan.execution_id, f: r.plan.forecast_execution_id, t: r.plan.target_month })}>계획 화면</button>}
             </div></td></tr>)}</tbody></table></div>}</div>

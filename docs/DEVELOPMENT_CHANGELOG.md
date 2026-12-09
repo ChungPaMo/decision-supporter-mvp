@@ -3102,3 +3102,10 @@ main 7e86038에서 시작했다. 부분 처리 표를 검토 목록에 유지하
 - 기능 기준 `8cf49d1`, 통합 전 main `6f0fe966`. 커밋 제목 `Integrate grounded Solar Mini manual chat with external scenarios`. DB는 기존 0013을 사용한다.
 - 공개 문단과 질문 목적만 전송해 짧은 설명을 생성하고 실제 인용 문단을 표시한다. 일반 매핑 및 Evidence Fusion의 모델 설정은 기존 경로를 쓴다. 후속 결과 질문은 선택한 화면과 실행을 다시 읽는다.
 - 전체 비DB 1,650개 통과, 69개 제외. TypeScript·Vite·OpenAPI 일치, Edge 응답 대기 4종, 실제 저장 예측·계획·What-if·외부 시나리오와 공개 매뉴얼 질의 검증을 수행했다. [근거와 화면](HELP_ASSISTANT_20261208.md#채팅-패널과-solar-mini-45-통합-검증)
+
+### 2026-12-09 — 저장 실행 결과보고서
+
+- 브랜치 `feature/report-export`, 기준 main `3882c93`, 완료 커밋 제목 `Export saved decision reports as Excel and PDF`.
+- 업무 화면에 개별 다운로드, 기록에 실행 관계를 확인하는 종합보고서 선택기를 연결했다. 승인 월수요 입력과 계획 스냅샷, 외부 비교에 저장된 관측·가정을 서버에서 읽는다.
+- 실제 Windows Edge·FastAPI·PostgreSQL 0013에서 12개 파일을 내려받고 모든 PDF 페이지와 Excel의 주요 수치를 검증했다. 비DB 1,657개 통과, 69개 건너뜀. TypeScript·Vite·OpenAPI 및 Edge 도움말 대기 검사 4종 통과.
+- ReportLab과 한글 글꼴을 사용하는 로컬 PDF 렌더러를 채택했다. Linux 글꼴과 실물 프린터는 배포 환경에서 추가 검증한다. [사용 순서·화면·검증 범위](REPORT_EXPORT.md)

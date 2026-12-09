@@ -1,3 +1,4 @@
+import {ReportExport} from './ReportExport';
 import {useHelpView} from '../app/helpContext';
 import { useEffect, useMemo, useState } from 'react';
 import { addMonths, Empty, failure, forecastLabel, go, Icon, Kpi, monthEnd, monthLabel, Notice, num, pctText, shortMonth, St, when } from '../app/core';
@@ -109,6 +110,7 @@ export default function ForecastPage({ active, batches, focus, names, onChanged 
       </div>
       <p className="small">{lastMonth ? <>승인된 월별 수요는 <b style={{ color: 'var(--ink-2)' }}>{monthLabel(lastMonth)}</b>까지 있습니다. {trainedUntil && <>이 설정이면 <b style={{ color: 'var(--ink-2)' }}>{monthLabel(addMonths(trainedUntil.slice(0, 7), 1))}</b>부터 {horizon}개월을 예측합니다. </>}</> : base.error ? '승인된 수요를 조회하지 못했습니다.' : base.loading ? '승인된 수요를 읽고 있습니다.' : '승인된 월별 수요 0행입니다. MA12 예측에는 제품별 최소 12개월의 수요 이력이 필요합니다.'}
         {horizon > 3 && '4개월 이상은 검증된 범위 밖입니다.'}</p>
+      {detail && <ReportExport label="예측 보고서" selection={{kind:'forecast',id:detail.execution_id}}/>}
       {!!detail?.input_batches.length && <p className="small">예측에 사용한 승인 자료 · {detail.input_batches.map(source =>
         batches.find(batch => batch.batch_id === source.batch_id)?.file.name ?? source.batch_id).join(' · ')}</p>}
       {!!detail?.result?.skipped.length && <Notice tone="warn">{detail.result.skipped.map(row =>

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
     # 로컬 개발용 기본값(compose.yaml 의 전용 컨테이너, 127.0.0.1 한정). 공유·운영 환경은 반드시 .env 로 덮어쓴다.
     database_url: str = "postgresql+psycopg://chungpamo_app:change_me_app_dev_only@127.0.0.1:55433/chungpamo"
+    report_korean_font: Path | None = None
     app_version: str = "0.1.0"
     # 배치 저장(업로드 보관·승인·조회) API. 기본은 꺼짐: DB 통합이 검증되기 전에는 영구 저장을 하는 척하지 않는다.
     # 'postgres'는 SQL 저장소를 사용한다. 기존 소스의 검증과 새 환경의 재검증 결과는 구분한다.

@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from app.api.external_scenarios import router as external_router
 from app.api.batches import router as batches_router
 from app.api.exports import router as exports_router
+from app.api.reports import router as reports_router
 from app.api.forecasts import router as forecasts_router
 from app.api.forecasts import history_router as forecast_history_router
 from app.api.help_assistant import router as help_router
@@ -41,6 +42,7 @@ app.include_router(help_router)
 app.include_router(datasets_router)
 app.include_router(plan_executions_router)
 app.include_router(exports_router)
+app.include_router(reports_router)
 app.include_router(forecasts_router)
 app.include_router(forecast_history_router)
 app.include_router(document_sort_router)

@@ -1,3 +1,4 @@
+import {ReportExport} from './ReportExport';
 import {useContext,useEffect,useState} from 'react';
 import {failure} from '../app/core';
 import {HelpContext,ViewInfo} from '../app/helpContext';
@@ -80,6 +81,7 @@ export default function ExternalComparison({base,plan,newChild,onHelp}:Props) {
       <button className="btn primary" disabled={!c.materials.length} onClick={()=>void run(()=>compare(false))}>입력 조건으로 비교</button>
       {result&&!result.id&&<button className="btn" onClick={()=>void run(()=>compare(true))}>시나리오 저장</button>}
       <label className="field">저장한 비교 다시 보기<select value={selected} onChange={e=>{setResult(null);setSelected(e.target.value);}}><option value="">저장 시나리오 선택</option>{history.map(h=><option key={h.id} value={h.id}>{new Date(h.created_at).toLocaleString()} · {h.id}</option>)}</select></label>
+      {result?.id && selected===result.id && <ReportExport label="외부 비교 보고서" selection={{kind:'external',id:result.id}}/>}
       {result&&<><p style={{whiteSpace:'pre-line'}}>{explain(result)}</p><table><caption>자재별 금액 비교 (원)</caption><thead><tr>{['자재','총소요량 (기준 → 변경)','기준 금액','변경 금액','차이 / 미계산 사유'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{result.rows.map(r=><tr key={r.material}><td>{r.material}</td><td>{r.quantities.map((x,i)=>(x??'미확인')+' '+(r.quantity_units?.[i]?.join('/')??r.unit??'')).join(' → ')}</td><td>{r.amounts[0]??'미계산'}</td><td>{r.amounts[1]??'미계산'}</td><td>{r.reason??r.delta}</td></tr>)}</tbody></table>{c.child_id&&<details><summary>기간별 기준·변경 생산량과 조건</summary>{result.plans.map((p,i)=><div key={p.execution_id}><b>{i?'변경':'기준'} · {p.execution_id}</b><p>{p.production.map(r=>`${r.period} ${r.product_id} ${r.production_qty} ${r.unit}`).join(' · ')}</p></div>)}</details>}</>}
       {busy&&<p role="status">조회 중…</p>}{error&&<p role="alert">{error}</p>}
     </fieldset>}</div></section>;

@@ -19,7 +19,31 @@ export async function sha256Hex(file: File): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export type ReportSelection = {kind:'forecast'|'base'|'whatif'|'external'|'combined'; id:string;
+  forecast_id?:string; child_id?:string; external_id?:string};
+export type ReportComparison = {id:string;created_at:string;child:string|null;candidate:string};
+
 class ApiClient {
+  reportComparisons(base:string) {
+    return this.request<ReportComparison[]>('GET','/reports/comparisons?base_id='+encodeURIComponent(base));
+  }
+  async downloadReport(selection:ReportSelection, format:'xlsx'|'pdf') {
+    const dataset=currentDataset();
+    const res=await fetch(API_BASE+this.scoped('/reports/'+format,dataset),{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(selection)});
+    if(!res.ok) {
+      const body=await res.json().catch(()=>null);
+      throw new Error(typeof body?.detail==='string' ? body.detail : body?.detail?.message || '보고서를 생성하지 못했습니다 ('+res.status+').');
+    }
+    const blob=await res.blob();
+    if(currentDataset()!==dataset) throw new Error('작업이 변경되었습니다. 현재 작업에서 다시 출력하세요.');
+    const url=URL.createObjectURL(blob);
+    try {
+      const a=document.createElement('a');
+      a.href=url; a.download='chungpamo-'+selection.kind+'-'+selection.id+'.'+format; a.click();
+    } finally { window.setTimeout(()=>URL.revokeObjectURL(url),1000); }
+  }
+
   external<T>(method:'GET'|'POST', suffix:string, body?:unknown) {
     return this.request<T>(method, '/external-scenarios'+suffix, body ? {body} : undefined);
   }

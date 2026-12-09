@@ -93,6 +93,8 @@ cd backend
 | GET | `/inventory` | `item_type`, `item_id`, `as_of_date`, `limit`, `offset` | 200 | `24_list_inventory` |
 | GET | `/scheduled-receipts` | `dataset_id`, 필수 `as_of_date`, `limit`, `offset`, 선택 `po_id`, `material_id`, `state` | 200 `AVAILABLE` 또는 `UNAVAILABLE` | `43`–`45` 승인 입고 원장 |
 | GET | `/demand/monthly` | `product_id`, `period_from`, `period_to`, `limit`, `offset` | 200 | `25_list_demand` |
+| GET | `/reports/comparisons` | 기준 실행 ID와 작업 | 연결 가능한 저장 비교 목록 | 결과보고서 |
+| POST | `/reports/{file_format}` | 저장 실행 ID와 보고서 유형 | Excel 또는 PDF 파일 | 결과보고서 |
 | POST | `/exports/plans/xlsx` | JSON 계획 결과 | 200 파일 | §6 |
 
 `entity`: `monthly_demand`(기본), `product`, `material`, `bom`, `inventory`. **참조되는 쪽을 먼저 승인한다: 제품·자재 → BOM·재고·월별 수요.**

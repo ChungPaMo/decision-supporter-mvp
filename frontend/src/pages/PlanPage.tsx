@@ -1,3 +1,4 @@
+import {ReportExport} from './ReportExport';
 import ExternalComparison from './ExternalComparison';
 import {useHelpView,ViewInfo} from '../app/helpContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -287,6 +288,8 @@ export default function PlanPage({ active, missingApproved, focus, pick, startMo
       {base.error && <Notice tone="bad">{base.error}</Notice>}
     </div></section>
 
+    {execution && !draft && (!showAlt || savedAlt) && <ReportExport label={showAlt || execution.scenario_type==='WHAT_IF'?'What-if 보고서':'생산계획 보고서'}
+      selection={{kind:showAlt || execution.scenario_type==='WHAT_IF'?'whatif':'base',id:showAlt?savedAlt:execution.execution_id}}/>}
     {execution?.scenario_type==='BASE' && !draft && planId && <ExternalComparison key={execution.execution_id+planId} base={execution} plan={planId} newChild={savedAlt} onHelp={setExternalHelp}/>}
     {!result ? <section className="panel"><Empty>{forecast ? '"계획 계산"을 누르면 세 안과 설비 부하 지도가 나옵니다.' : '예측을 고르세요.'}</Empty></section> : <>
       {issues.map((g) => <Notice key={g.code} tone={g.level}><Icon name="alert" /><span>{g.text}{g.count > 1 && <b> ({g.count}건{g.refs.length ? `: ${g.refs.slice(0, 5).map((r) => names[r] ?? r).join(', ')}${g.refs.length > 5 ? ' 외' : ''}` : ''})</b>}</span></Notice>)}
