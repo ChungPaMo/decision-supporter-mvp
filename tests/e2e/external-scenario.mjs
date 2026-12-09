@@ -25,6 +25,12 @@ try{
   await page.addInitScript(ws=>sessionStorage.setItem('chungpamo.upload-workspace.v1',ws),ws);
   await page.goto(web+'/#plan?'+new URLSearchParams({f:parent.forecast_execution_id,t:parent.target_month,x:base,p:'BASELINE'}));
   const box=page.locator('section').filter({has:page.getByRole('button',{name:'외부 요인으로 비교',exact:true})});
+  const live = !inspect && !process.argv.includes('--global-reason-fixture');
+  if (live) {
+    await box.getByRole('button',{name:'외부 요인으로 비교'}).waitFor();
+    await page.getByRole('button',{name:'AI 도우미',exact:true}).click();
+    assert.ok((await askResult(page,'현재 결과를 설명해 주세요')).includes(base));
+  }
   await box.getByRole('button',{name:'외부 요인으로 비교'}).click();
   if(inspect){
     console.log('기존 시연 작업을 열었습니다. 창을 닫으면 종료합니다.');
@@ -69,6 +75,7 @@ try{
   await page.getByRole('dialog').getByRole('button',{name:/닫기|최소화/}).first().click();
   assert.equal(await box.getByLabel('기준 단가',{exact:true}).inputValue(),'2');
   await shot('02-assumptions');
+  await page.getByRole('button',{name:'AI 도우미',exact:true}).click();
   async function save(){
     await box.getByRole('button',{name:'입력 조건으로 비교'}).click();
     const response=page.waitForResponse(r=>r.url().includes('/external-scenarios?')&&r.request().method()==='POST');

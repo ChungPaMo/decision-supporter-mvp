@@ -9,6 +9,8 @@ from contracts.mapping_review import SOLAR_PREVIEW
 
 # Conservative research guard rates with VAT, expressed in nanodollars per token.
 RATE = {SOLAR_PREVIEW: (11, 44), 'solar-mini4-260922': (110, 440), 'solar-pro4-260806': (330, 1320)}
+# Reserve and account at regular VAT-inclusive prices, even during promotions.
+RATE.update({'solar-mini-4-5': (110, 440), 'solar-mini-4-5-261203': (110, 440)})
 NANODOLLARS = 10**9
 PROMPT_OVERHEAD = 1024
 

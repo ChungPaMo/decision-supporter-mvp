@@ -22,13 +22,11 @@
   gap: 28px;
   margin-top: 20px;
 }
-.helpColumns nav,
-.helpPrompts {
+.helpColumns nav {
   display: grid;
   gap: 8px;
 }
-.helpColumns nav button,
-.helpPrompts button {
+.helpColumns nav button {
   background: #f6faf9;
   border: 1px solid #d1dedb;
   border-radius: 8px;
@@ -61,18 +59,25 @@
 }
 .helpLauncher {
   position: fixed;
-  right: 18px;
-  bottom: 12px;
+  right: 20px;
+  bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 8;
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: #155e60;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  background: var(--accent);
   color: white;
-  border: 0;
-  border-radius: 24px;
-  padding: 10px 18px;
-  box-shadow: 0 3px 12px #173c402c;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  box-shadow: 0 6px 22px #182e5133;
+  font-size: 25px;
+}
+.helpLauncher[aria-expanded="true"] {
+  background: white;
+  border-color: #d8e1ed;
+  color: #273954;
 }
 .workspace main {
   padding-bottom: 80px;
@@ -89,12 +94,6 @@
   border-radius: 16px;
   color: #193238;
   box-shadow: 0 12px 48px #15363730;
-}
-@media (min-width: 1100px) {
-  body:has(.helpDialog[open]:not(:modal)) .workspace {
-    margin-right: 412px;
-    min-width: 0;
-  }
 }
 .helpDialog[open] {
   display: flex;
@@ -132,42 +131,115 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.helpDialog form {
-  border-top: 1px solid #d4dfdf;
-  padding: 12px;
+.helpChat {
+  inset: auto 20px max(80px, calc(env(safe-area-inset-bottom) + 80px)) auto;
+  width: min(402px, calc(100vw - 24px));
+  height: min(610px, calc(100dvh - 96px));
+  max-height: calc(100dvh - 96px);
+  border-color: #d9e2ee;
+  overflow: hidden;
+  background: #fff;
+  color: #26364e;
 }
-.helpDialog form div {
-  justify-content: space-between;
+.helpChat header {
+  background: white;
+  color: #26364e;
+  border-bottom: 1px solid #e0e6ef;
+  padding: 10px 12px;
 }
-.helpDialog textarea {
-  resize: vertical;
-  max-height: 120px;
+.helpChat header strong { flex: none; }
+.helpAvatar {
+  display: inline-grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
 }
-.myQuestion,
-.helpReply {
-  padding: 10px 14px;
-  border-radius: 12px;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
+.helpAvatar img, .helpLauncher img { object-fit: contain; max-height: 100%; }
+.helpAvatar svg { width: 18px; height: 18px; }
+.helpChat header button { color: #475873; }
+.helpChat header .helpSectionLink {
+  font-size: 12px;
+  text-align: left;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+.helpChat .helpContent { flex: 1 1 auto; min-height: 0; }
+.helpWelcome {
+  display: grid;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.helpWelcome .helpAvatar { width: 44px; height: 44px; }
+.helpWelcome p { margin: 0; font-size: 13px; color: #53627a; }
+.myQuestion, .helpReply { white-space: pre-line; overflow-wrap: anywhere; }
 .myQuestion {
-  background: #d6eeeb;
-  margin-left: 36px;
+  width: fit-content;
+  max-width: 85%;
+  margin: 8px 0 14px auto;
+  background: #f1f4f8;
+  border-radius: 16px 16px 4px 16px;
+  padding: 9px 13px;
 }
-.helpReply {
-  background: #f2f5f5;
-  margin-right: 16px;
-}
+.helpReply { position: relative; margin: 0 0 18px; padding-left: 35px; }
+.helpReply .helpAvatar { position: absolute; top: 0; left: 0; width: 26px; height: 26px; }
+.helpReply p { line-height: 1.65; margin: 4px 0; }
 .helpLink {
   border: 0;
   background: transparent;
-  color: #116463;
+  color: var(--accent-ink);
   text-decoration: underline;
-  padding: 5px;
+  padding: 4px;
 }
 .helpPrompts {
-  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px;
 }
+.helpPrompts button {
+  border: 1px solid #c8d9f5;
+  border-radius: 18px;
+  color: var(--accent-ink);
+  background: #f5f8ff;
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.helpChat form { padding: 4px 12px 10px; }
+.helpComposer { border-radius: 16px; background: #f2f5f9; padding: 6px; }
+.helpComposer:focus-within { outline: 2px solid var(--accent); }
+.helpComposer textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 8px;
+  background: transparent;
+  resize: none;
+  field-sizing: content;
+  max-height: 5em;
+}
+.helpSend {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-size: 20px;
+}
+.helpSend:disabled { opacity: 0.48; }
+.helpFootnote { justify-content: space-between; margin-top: 4px; color: #53627a; }
+.helpFootnote small, .helpFootnote button { font-size: 11px; }
 .helpQuestion {
   border: 1px solid #97afaf;
   border-radius: 50%;
@@ -182,6 +254,9 @@
 .helpQuestion:focus-visible {
   outline: 3px solid #ebad47;
   outline-offset: 2px;
+}
+@media (min-width: 1100px) {
+  body:has(.helpChat[open]) .workspace { margin-right: 426px; min-width: 0; }
 }
 @media (max-width: 680px) {
   .helpColumns {
@@ -198,7 +273,6 @@
     max-height: 210px;
     overflow: auto;
   }
-  .helpLauncher {
-    bottom: max(10px, env(safe-area-inset-bottom));
-  }
+  .helpLauncher { right: 10px; }
+  .helpChat { inset: auto 8px max(80px, calc(env(safe-area-inset-bottom) + 80px)) auto; }
 }

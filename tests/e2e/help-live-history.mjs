@@ -1,5 +1,6 @@
 // Check an already completed help-live-workspace run without creating business data.
 import assert from 'node:assert/strict';
+import {askResult} from './help-result-check.mjs';
 import {chromium} from '../../frontend/node_modules/playwright/index.mjs';
 const dataset=process.argv[2];
 assert.match(dataset,/^UPLOAD-[0-9A-F]{32}$/);
@@ -18,12 +19,10 @@ try {
  await p.getByRole('button',{name:'자세히',exact:true}).first().waitFor();
  await p.getByRole('button',{name:'AI 도우미',exact:true}).click();
  const panel=p.getByRole('dialog');
- await panel.getByRole('button',{name:'현재 결과를 설명해 주세요'}).click();
- await panel.locator('.helpReply').last().getByText(new RegExp(child.execution_id)).waitFor();
+ assert.ok((await askResult(p,'현재 결과를 설명해 주세요')).includes(child.execution_id));
  const row=p.getByRole('row').filter({hasText:'생산계획'}).filter({hasNotText:'조건 변경'}).last();
  await row.getByRole('button',{name:'자세히',exact:true}).click();
- await panel.getByRole('textbox').fill('그럼 어떻게 해결해?');await panel.getByRole('button',{name:'전송',exact:true}).click();
- const last=panel.locator('.helpReply').last();await last.getByText(/저장한 기준 계획/).waitFor();
- assert((await last.innerText()).includes(base.execution_id));assert(!(await last.innerText()).includes(child.execution_id));
+ const answer=await askResult(p,'그럼 어떻게 해결해?');
+ assert.ok(answer.includes('저장한 기준 계획') && answer.includes(base.execution_id) && !answer.includes(child.execution_id));
  console.log('Verified page manuals and selected execution switch with open chat');
 }finally{await browser.close()}

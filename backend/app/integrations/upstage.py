@@ -22,7 +22,7 @@ MAX_DOCUMENT_PAGES = 100
 Capability = Literal['chat', 'embedding', 'parse', 'extract', 'classify', 'ocr']
 FLAGS = {'chat': 'ai_mapping_enabled', 'embedding': 'ai_embedding_enabled', 'parse': 'document_parse_enabled',
          'extract': 'information_extract_enabled', 'classify': 'document_classify_enabled', 'ocr': 'document_ocr_enabled'}
-MODELS = {'chat': r'solar-(?:mini-?4|pro-?4)(?:-\d{6})?|solar-mini-4-5-preview',
+MODELS = {'chat': r'solar-(?:mini-?4|pro-?4)(?:-\d{6})?|solar-mini-4-5(?:-preview|-261203)?',
           'embedding': r'solar-embedding-2-(?:query|passage)', 'parse': r'document-parse(?:-\d{6})?',
           'extract': r'information-extract(?:-\d{6})?', 'classify': r'document-classify(?:-\d{6})?', 'ocr': r'ocr'}
 MIME = {'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pdf': 'application/pdf',

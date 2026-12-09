@@ -16,6 +16,7 @@ type Message = {
   label: string;
   retry?: boolean;
   publicOnly: boolean;
+  contextSection?: string;
 };
 function Bubble() {
   return manual.assistant.image ? (
@@ -132,13 +133,13 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
     const previous = messages[messages.length - 1];
     const follow = !!previous && /^(그럼|그러면|그건|그걸|그래서|어떻게 해결)/.test(q);
     const previousResult = follow && previous.label === '현재 화면';
-    const sameWorkflow = previousResult && section(previous.source).pageId === section(snap.section).pageId;
+    const sameTopic = previous?.contextSection === snap.section;
     const contextual = /왜.*안|안\s*(돼|되)|왜.*보류|왜.*부족|왜.*실행\s*불가|어떤 자재|얼마나 부족/.test(q);
-    const result =
-      !retry &&
-      (follow ? previous.label === '현재 화면' : (snap.section==='external' && /지표|조건|비용|자재|차이|가정|생산량|판정|사유|확인 필요|확인된 정보/.test(q)) || contextual || /현재 결과|현재 (작업|예측|계획|수요|배치)|이번 (결과|예측|계획)|이 결과|실행 결과|내 결과|이 계획|이 예측|부족량|몇 (건|행)/.test(
-        q,
-      ));
+    const asksAboutSelection = contextual ||
+      /현재 결과|현재 (작업|예측|계획|수요|배치)|이번 (결과|예측|계획)|이 결과|실행 결과|내 결과|이 계획|이 예측|부족량|몇 (건|행)/.test(q) ||
+      (snap.section === 'external' && /지표|조건|비용|자재|차이|가정|생산량|판정|사유|확인 필요|확인된 정보/.test(q)) ||
+      (['whatif', 'plan', 'history', 'external'].includes(snap.section) && /변경 원인|왜.*바뀌|왜.*달라/.test(q));
+    const result = !retry && (asksAboutSelection || previousResult || (follow && !sameTopic && !!snap.refresh));
     const topic=section(pinned || snap.section);
     const found = searchManual(q, topic.sectionId);
     if (!result && !retry && !follow && !found.length && !suggestions.includes(q)) {
@@ -161,7 +162,7 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
     }
     const ref = retry
       ? section(retry.source)
-      : follow && !sameWorkflow ? section(previous.source) : result
+      : follow && !result && sameTopic ? section(previous.source) : result || follow
         ? section(snap.section)
         : suggestions.includes(q)
           ? current
@@ -169,6 +170,7 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
     const id = ++turn.current;
     const message: Message = {
       id: crypto.randomUUID(),
+      contextSection: snap.section,
       question: q,
       source: ref.sectionId,
       text: '',
@@ -181,9 +183,7 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
       setMessages((m) => [...m, message].slice(-32));
       setBusy(true);
       try {
-        const facts = previousResult && !sameWorkflow
-          ? `앞서 질문한 ${section(previous.source).title} 결과 · ${previous.stamp}\n${previous.text.split('\n다음 확인')[0]}`
-          : snap.refresh ? await snap.refresh(q) : snap.summary;
+        const facts = snap.refresh ? await snap.refresh(q) : snap.summary;
         message.text = facts + '\n다음 확인 · ' + ref.title + '\n' + ref.explanation.trouble;
       } catch {
         message.text =
@@ -201,11 +201,12 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
       const ans = await apiClient.helpAnswer(
         ref.sectionId,
         /막히|해결|오류|안 되|보류/.test(q) ? 'trouble' : /의미|뜻|왜/.test(q) ? 'meaning' : 'steps',
-        evidenceFor(ref,follow ? previous.question+' '+q : q),
+        evidenceFor(ref, follow && sameTopic && !previousResult
+          ? [q, previous.question, previous.text].join(' ')
+          : q),
       );
       if (ans.section !== ref.sectionId || ans.version !== manual.version) throw Error();
-      const intent = /막히|해결|오류|안 되|보류/.test(q) ? 'trouble' : /의미|뜻|왜/.test(q) ? 'meaning' : 'steps';
-      message.text = ref.explanation[intent] + '\n' + ans.answer;
+      message.text = ans.answer;
       message.label = ans.mode === 'solar' ? 'Solar · 매뉴얼' : '로컬 매뉴얼';
       message.retry =
         ans.mode === 'manual' &&
@@ -228,13 +229,15 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
   return (
     <HelpContext.Provider value={{ register, open }}>
       {children}
-      <button type="button" className="helpLauncher" onClick={() => open('chat')}>
-        <Bubble />
-        {manual.assistant.name}
+      <button type="button" className="helpLauncher" aria-label={mode === 'chat' ? '대화창 접기' : manual.assistant.name}
+        title={mode === 'chat' ? '대화창 접기' : manual.assistant.name} aria-expanded={mode === 'chat'}
+        aria-controls="help-assistant-panel" onClick={() => mode === 'chat' ? close() : open('chat')}>
+        {mode === 'chat' ? <span aria-hidden="true">×</span> : <Bubble />}
       </button>
       <dialog
         aria-label={mode === 'guide' ? '현재 페이지 도움말' : manual.assistant.name}
-        className="helpDialog"
+        id="help-assistant-panel"
+        className={mode === 'chat' ? 'helpDialog helpChat' : 'helpDialog'}
         ref={dialog}
         onKeyDown={e => { if (e.key === 'Escape' && mode === 'chat') { e.preventDefault(); close(); } }}
         onCancel={(e) => {
@@ -248,17 +251,18 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
               '현재 페이지 도움말'
             ) : (
               <>
-                <Bubble />
-                {manual.assistant.name}
+                <span className="helpAvatar"><Bubble /></span>
+                <span>{manual.assistant.name}</span>
               </>
             )}
           </strong>
           {mode === 'chat' && (
-            <button aria-label="최소화" onClick={close}>
-              −
+            <button className="helpSectionLink" onClick={() => manualLink(current.sectionId)}>
+              {current.title} 도움말
             </button>
           )}
-          <button aria-label="닫기" onClick={close}>
+           {mode === 'chat' && <button aria-label="최소화" title="최소화" onClick={close}>−</button>}
+          <button aria-label="닫기" title="닫기" onClick={close}>
             ×
           </button>
         </header>
@@ -275,14 +279,16 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
         ) : (
           <>
             <div className="helpContent" aria-live="polite">
-              <p>현재 화면의 사용법과 결과를 설명해 드립니다. 실행 수치와 직접 입력한 질문은 외부로 보내지 않습니다.</p>
-              <button className="helpLink" onClick={() => manualLink(current.sectionId)}>
-                {current.title} 도움말
-              </button>
+              {!messages.length && <div className="helpWelcome">
+                <span className="helpAvatar"><Bubble /></span>
+                <strong>무엇을 도와드릴까요?</strong>
+                <p>현재 화면의 사용법이나 선택한 결과에 대해 물어보세요.</p>
+              </div>}
               {messages.map((m) => (
                 <div key={m.id}>
                   <p className="myQuestion">{m.question}</p>
                   <div className="helpReply">
+                    <span className="helpAvatar"><Bubble /></span>
                     <small>
                       {m.label} · {m.stamp}
                     </small>
@@ -309,14 +315,14 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
                   </div>
                 </div>
               ))}
-              <div className="helpPrompts">
-                {suggestions.map((q) => (
-                  <button disabled={busy} key={q} onClick={() => void ask(q)}>
-                    {q}
-                  </button>
-                ))}
-              </div>
               <div ref={bottom} />
+            </div>
+            <div className="helpPrompts" aria-label="추천 질문">
+              {suggestions.map((q) => (
+                <button disabled={busy} key={q} onClick={() => void ask(q)}>
+                  {q}
+                </button>
+              ))}
             </div>
             <form
               onSubmit={(e) => {
@@ -324,20 +330,24 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
                 void ask(draft.trim());
               }}
             >
-              <textarea
-                aria-label="도우미에게 질문"
-                maxLength={500}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void ask(draft.trim());
-                  }
-                }}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="궁금한 내용을 입력하세요"
-              />
-              <div>
+              <div className="helpComposer">
+                <textarea rows={1}
+                  aria-label="도우미에게 질문"
+                  maxLength={500}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      void ask(draft.trim());
+                    }
+                  }}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={manual.assistant.name + '에게 질문하세요'}
+                />
+                <button className="helpSend" aria-label="전송" title="전송" disabled={busy || !draft.trim()}>↑</button>
+              </div>
+              <div className="helpFootnote">
+                <small>질문과 업무 수치는 외부로 전송하지 않습니다.</small>
                 <button
                   type="button"
                   className="helpLink"
@@ -349,9 +359,6 @@ export default function HelpAssistant({ children }: { children: ReactNode }) {
                   }}
                 >
                   대화 지우기
-                </button>
-                <button className="btn primary" disabled={busy || !draft.trim()}>
-                  전송
                 </button>
               </div>
             </form>

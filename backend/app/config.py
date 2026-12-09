@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     upstage_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     upstage_api_enabled: bool = False
     help_solar_enabled: bool = False
+    help_solar_model: str = 'solar-mini-4-5'
     ai_external_data_allowed: bool = False
     # The deployment operator must attest that every listed source is synthetic.
     ai_external_synthetic_sources: dict[DatasetId, frozenset[Sha256]] = Field(default_factory=dict)

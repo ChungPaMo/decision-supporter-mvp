@@ -1,6 +1,6 @@
 # 충파모 실행 가이드 · Windows CMD
 
-Windows x64 개발 PC에서 설치부터 자료 등록, 수요예측, 생산계획, What-if까지 실행하는 순서다. 이 브랜치의 실행 기준은 `feature/external-factor-scenarios`와 DB `0013_external_scenarios`다. 구버전 main(`6f0fe966`)은 0012 전용 복원 DB에서 검증한다. 일반 로그인으로 연 **명령 프롬프트(CMD)** 에서 실행한다. 예제 저장소 경로는 `C:\chungpamo\decision-supporter-mvp`다. 다른 경로에 설치했다면 각 창의 `cd /d` 경로와 `.env`의 절대 경로를 실제 위치로 바꾼다.
+Windows x64 개발 PC에서 설치부터 자료 등록, 수요예측, 생산계획, What-if까지 실행하는 순서다. 현재 실행 기준은 `main`과 DB `0013_external_scenarios`다. 구버전 main(`6f0fe966`)은 0012 전용 복원 DB에서 검증한다. 일반 로그인으로 연 **명령 프롬프트(CMD)** 에서 실행한다. 예제 저장소 경로는 `C:\chungpamo\decision-supporter-mvp`다. 다른 경로에 설치했다면 각 창의 `cd /d` 경로와 `.env`의 절대 경로를 실제 위치로 바꾼다.
 
 ## 1. 필요한 프로그램
 
@@ -31,7 +31,7 @@ Python 검사에서 `3.11.x`와 `64`를 확인한다. `docker version`의 `Serve
 
 ## 2. 처음 설치와 기존 환경 업데이트
 
-아래 Git 명령은 외부 요인 비교를 먼저 검증하는 팀원용이다. 향후 main에 0013과 이 기능이 통합되면 아래 Git 명령의 브랜치 이름을 `main`으로 바꾸고, 5절에서 코드의 `alembic heads`와 실제 DB 리비전을 확인한다.
+업데이트 후 5절에서 코드의 `alembic heads`와 실제 DB 리비전을 확인한다.
 
 ### 처음 설치하는 팀원
 
@@ -40,7 +40,7 @@ Python 검사에서 `3.11.x`와 `64`를 확인한다. `docker version`의 `Serve
 ```bat
 if not exist "C:\chungpamo" mkdir "C:\chungpamo"
 cd /d "C:\chungpamo"
-git clone --branch feature/external-factor-scenarios https://github.com/ChungPaMo/decision-supporter-mvp.git
+git clone --branch main https://github.com/ChungPaMo/decision-supporter-mvp.git
 cd /d "C:\chungpamo\decision-supporter-mvp"
 git status --short --branch
 ```
@@ -60,8 +60,8 @@ git fetch origin
 미커밋 작업이 표시되면 먼저 본인 작업을 커밋하거나 별도로 보관한다. 작업을 보존한 다음 아래를 실행한다. `--ff-only`가 실패하면 로컬·원격 이력이 갈라진 상태이므로 해당 변경을 먼저 확인한다.
 
 ```bat
-git switch feature/external-factor-scenarios
-git pull --ff-only origin feature/external-factor-scenarios
+git switch main
+git pull --ff-only origin main
 git log -1 --oneline
 ```
 
@@ -127,6 +127,7 @@ notepad .env
 | `DATABASE_URL` | 형식은 `postgresql+psycopg://chungpamo_app:<URL-인코딩한-앱-비밀번호>@127.0.0.1:55433/chungpamo`다. 앱 역할과 호스트 포트는 실제 설정과 맞춘다. `APP_DB_PASSWORD`에는 원래 비밀번호, URL에는 특수문자를 URL 인코딩한 값을 넣는다. |
 | `PERSISTENCE` | `postgres`로 설정해야 등록·승인을 저장할 수 있다. |
 | `HELP_SOLAR_ENABLED` | 기본값 `false`로도 도움말·검색·실행 결과 안내를 쓸 수 있다. 기존 Solar 키·허용 설정·비용 원장이 준비된 환경에서는 `true`로 설정하고 백엔드를 재시작하면 공개 매뉴얼 질문에 Solar를 사용한다. [사용법과 검증](docs/HELP_ASSISTANT_20261208.md) |
+| `HELP_SOLAR_MODEL` | 도우미 전용 기본값 `solar-mini-4-5`. 버전을 고정하려면 `solar-mini-4-5-261203`을 지정하고 백엔드를 재시작한다. 매핑 모델 설정은 별도다. |
 | `CORS_ALLOW_ORIGINS` | 기본 웹 주소는 `http://127.0.0.1:5173`이다. 프론트엔드의 주소를 바꾸면 여기도 맞추고 백엔드를 재시작한다. |
 | `AI_MAPPING_FUSION_ENABLED` | `true`로 설정한다. |
 | `AI_MAPPING_FUSION_MODEL_DIR` | `C:/chungpamo/decision-supporter-mvp/.artifacts/mapping-mvp-20261129/models`. 모델 파일이 놓인 로컬 절대 경로를 사용한다. |
@@ -239,7 +240,7 @@ pushd backend
 popd
 ```
 
-새 DB의 첫 `current`는 리비전이 비어 있을 수 있다. 외부 요인 비교 기능 브랜치에서는 적용 뒤 `0013_external_scenarios (head)`가 표시된다. 이 리비전은 공개 지표와 작업별 비교 결과를 저장한다. [시나리오 사용 순서와 검증](docs/EXTERNAL_FACTOR_SCENARIOS.md) `0011`은 원천 업무 자료 저장, `0012_workbook_late_binding`은 선택한 원천 범위 기반 정식 초안과 신규 BOM 초안에 필요하다.
+새 DB의 첫 `current`는 리비전이 비어 있을 수 있다. 현재 main에서는 적용 뒤 `0013_external_scenarios (head)`가 표시된다. 이 리비전은 공개 지표와 작업별 비교 결과를 저장한다. [시나리오 사용 순서와 검증](docs/EXTERNAL_FACTOR_SCENARIOS.md) `0011`은 원천 업무 자료 저장, `0012_workbook_late_binding`은 선택한 원천 범위 기반 정식 초안과 신규 BOM 초안에 필요하다.
 
 ### 이미 구성한 로컬 PostgreSQL을 사용하는 PC
 
@@ -250,6 +251,8 @@ Docker 대신 사용할 프로젝트 전용 로컬 DB가 이미 있다면 루트
 0012 → 0013 적용 **전**에 만든 0012 백업을 사용한다. 별도 빈 복원 DB와 접속 포트를 준비하여 백업을 복원한 후 그 DB에서 `SELECT current_database(), current_user, version_num FROM public.alembic_version;`으로 대상과 `0012_workbook_late_binding`을 확인한다. 0013에서 만든 백업은 0012 검증에 쓸 수 없다. 위 임시 컨테이너는 아카이브 복구 연습용이며 서버 접속용 포트를 열지 않는다.
 
 구버전 서버 전용 CMD에서만 `DATABASE_URL`을 복원 DB의 접속 문자열로 설정한다. 기존 기능 브랜치의 `.env`는 보존한다. 구버전 서버와 UI도 별도 포트에서 실행하고 UI의 `VITE_API_URL`을 그 서버로 맞춘다. 현재 55433의 0013 DB에는 구버전 서버를 연결하거나 downgrade·stamp를 실행하지 않는다.
+
+오른쪽 아래 말풍선을 열어 사용법이나 선택한 결과를 질문할 수 있다. 생산계획에서 **외부 요인으로 비교**를 열면 저장한 비교의 금액 차이와 판정 근거도 질문할 수 있다. [채팅 화면·실제 검증](docs/HELP_ASSISTANT_20261208.md#채팅-패널과-solar-mini-45-통합-검증)
 
 ## 6. 백엔드·프론트엔드 기동
 
@@ -381,7 +384,7 @@ node tests\e2e\upload-workspace-browser.mjs
 | `55433` 또는 `8000/5173` 포트 충돌 | CMD에서 `netstat -ano`를 열어 해당 포트를 사용하는 PID와 프로그램을 확인한다. 본인의 이전 프로세스인 경우에만 종료한다. 백엔드 포트 변경 시 프론트엔드의 `VITE_API_URL`을 함께 바꾼다. 프론트엔드 포트 변경 시 백엔드 `CORS_ALLOW_ORIGINS`도 바꾼다. `55433`은 현재 Compose 파일에 고정돼 있다. |
 | Health `503 degraded` 또는 인증 실패 | `docker compose ... ps db`와 `docker port`, `DATABASE_URL`의 호스트·포트·DB 이름·앱 역할을 비교한다. 기존 볼륨의 인증은 최초 초기화 당시의 값이다. 비밀번호에 특수문자가 있으면 URL 인코딩도 확인한다. |
 | 등록 `501 PERSISTENCE_DISABLED` | 루트 `.env`를 `PERSISTENCE=postgres`로 설정하고 백엔드를 다시 시작한다. |
-| DB 또는 표가 없거나 정식 초안이 `409`로 차단됨 | 해당 DB에서 `alembic current`를 확인한다. 대상·백업·브랜치를 확인하고 5절에 따라 해당 브랜치의 head까지 적용한다. 기능 브랜치의 head는 `0013_external_scenarios`다. |
+| DB 또는 표가 없거나 정식 초안이 `409`로 차단됨 | 해당 DB에서 `alembic current`를 확인한다. 대상·백업·브랜치를 확인하고 5절에 따라 해당 브랜치의 head까지 적용한다. 현재 main의 head는 `0013_external_scenarios`다. |
 | 화면 로딩 실패·CORS 오류 | `http://127.0.0.1:5173`과 `http://localhost:5173`은 서로 다른 출처다. 주소창의 실제 출처와 `CORS_ALLOW_ORIGINS`가 정확히 일치해야 한다. |
 | 모델을 사용할 수 없다는 백엔드 로그 | 모델 폴더의 절대 경로와 두 SHA-256, `torch==2.6.0+cpu` 및 매핑 패키지를 확인한다. 파일이나 설정을 고친 뒤 서버를 재시작한다. 필요하면 `AI_MAPPING_FUSION_ENABLED=false`로 설정해 기본 추천으로 기동할 수 있다. |
 | 200개 파일 또는 보완 자료 지문 오류 | 7절의 `verify_midterm_corpus.py`를 사용한다. 원본 XLSX와 검증된 보완 자료를 확보한 상태에서 진행한다. |

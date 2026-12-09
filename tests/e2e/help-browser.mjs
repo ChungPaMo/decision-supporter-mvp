@@ -1,6 +1,7 @@
 // Start Vite with VITE_API_URL pointing at a backend with PERSISTENCE=disabled and HELP_SOLAR_ENABLED=false.
 import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
+import {askResult} from './help-result-check.mjs';
 import fs from 'node:fs/promises';
 const ui = process.env.HELP_TEST_UI || 'http://127.0.0.1:15173';
 const live = process.env.HELP_TEST_LIVE === '1';
@@ -77,16 +78,11 @@ try {
   await search.fill('채팅 중 입력');
   assert(await dialog.isVisible());
   await nav.getByRole('button',{name:'수요 예측',exact:true}).click();
-  const ask=async q=>{
-    await dialog.getByRole('textbox').fill(q);
-    await dialog.getByRole('button',{name:'전송',exact:true}).click();
-    await dialog.locator('.helpReply').last().getByText(/다음 확인/).waitFor();
-    return dialog.locator('.helpReply').last().innerText();
-  };
+  const ask=q=>askResult(page,q);
   assert.match(await ask('왜 안 되나요?'),/승인 월수요가 없습니다/);
   await nav.getByRole('button',{name:'기록',exact:true}).click();
   assert.equal(await search.inputValue(),'채팅 중 입력');
-  assert.match(await ask('그럼 어떻게 해결해?'),/월수요/);
+  assert.match(await ask('그럼 어떻게 해결해?'),/현재 필터의 기록/);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'AI 도우미', exact: true }).click();

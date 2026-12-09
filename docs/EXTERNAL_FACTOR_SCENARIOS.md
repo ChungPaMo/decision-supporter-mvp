@@ -49,7 +49,7 @@ Edge에서 입력·저장한 시나리오 ID는 `fa049280-c0ac-4535-9eb3-cdee279
 
 ## Windows CMD 실행
 
-먼저 `git branch --show-current`로 `feature/external-factor-scenarios`를 확인한다. 이 PC의 기존 DB는 0013이다. 다른 PC에서 기존 DB를 올릴 때는 앱 쓰기 중단 → 접속 DB·역할·볼륨 확인 → 새 pg_dump 백업 → 목차·전체 디코딩·SHA256 확인 → Alembic current/heads 확인 → upgrade head → current 재확인 순서다. [명령과 백업 절차](../RUN_GUIDE.md)
+통합본은 `git branch --show-current`로 `main`을 확인한다. 이 PC의 기존 DB는 0013이다. 다른 PC에서 기존 DB를 올릴 때는 앱 쓰기 중단 → 접속 DB·역할·볼륨 확인 → 새 pg_dump 백업 → 목차·전체 디코딩·SHA256 확인 → Alembic current/heads 확인 → upgrade head → current 재확인 순서다. [명령과 백업 절차](../RUN_GUIDE.md)
 
 이 PC에서 기능을 재실행할 때는 아래 두 CMD를 사용한다. 현재 리비전이 이미 head이면 마이그레이션을 다시 적용할 필요가 없다.
 
